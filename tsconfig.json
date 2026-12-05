@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "target": "es2020",
+    "module": "esnext",
+    /* No DOM library: types/firmware.d.ts declares what the bar's runtime has. */
+    "lib": ["es2020"],
+    "types": [],
+    "skipLibCheck": true,
+    /* The generated ephemeris and its two helpers stay JavaScript, as the
+       generator writes and imports them. The helpers opt in to checking with
+       // @ts-check; the ephemeris is inferred, not checked. */
+    "allowJs": true,
+
+    /* Bundler mode */
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+
+    /* Linting */
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "erasableSyntaxOnly": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  /* The app, and the platform it builds against. */
+  "include": ["./src", "./shared", "./types"]
+}

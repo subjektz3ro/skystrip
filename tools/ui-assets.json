@@ -1,0 +1,19 @@
+{
+  "assets": [
+    {
+      "path": "appmeta/ui/tutorial.anim",
+      "sha256": "0c44d2d03fedda918e786a05123905a63b94a28c156f7fa1eb84a931029fdcf5",
+      "bytes": 124250
+    },
+    {
+      "path": "appmeta/ui/gestures.anim",
+      "sha256": "ac152a27c2000c1b7644245981cd9b6eb62340458deb94a072c5a682a013432a",
+      "bytes": 1835
+    },
+    {
+      "path": "appmeta/ui/buttons.anim",
+      "sha256": "34ce6e67d751ac38bf813d0a5a96de7fceb2a08975a7713f12a106647e0d29c6",
+      "bytes": 1584
+    }
+  ]
+}

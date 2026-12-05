@@ -1,0 +1,7 @@
+# The Python packages the developer tools, their tests and their checks use.
+# uv installs them on demand, under the Python in .python-version; see the
+# npm scripts in package.json.
+mypy==2.4.1
+pillow==13.0.0
+pytest==9.2.0
+ruff==0.17.6

@@ -1,0 +1,16 @@
+{
+  /* The tests run under Node, so they are checked against its types. The app is
+     checked on its own, against the device's environment, by tsconfig.json.
+     "dom" is here because the tests' imports bring the app's code into this
+     check too: with it, Node's fetch types use the DOM's RequestInit, which
+     leaves room for the firmware's own `dispatcher` option in
+     location/automatic.ts. Node's RequestInit types `dispatcher` as an undici
+     Dispatcher instead. */
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["es2023", "dom"],
+    "types": ["node"],
+    "noUnusedParameters": false
+  },
+  "include": ["./types/env.d.ts", "./test"]
+}

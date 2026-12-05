@@ -1,0 +1,1 @@
+{"marquee":{"minimum":40,"maximum":240,"gap":8},"width":72,"height":16,"fps":5,"speed":12.0,"box":[2,69],"paint":[{"y":1,"color":[255,54,42]},{"y":9,"color":[255,184,64]}],"brackets":[0,1,5,6,8,9,13,14],"pulse":[255,120],"pulseFrames":3,"bracketGreenBlue":[18,12],"dots":{"start":3,"stop":69,"step":6,"y":7,"color":[120,12,8]}}

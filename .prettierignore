@@ -1,0 +1,21 @@
+# Prettier also skips everything .gitignore lists.
+
+# Written by tools: npm, the catalog import and busy-cli.
+package-lock.json
+tools/asset-manifest.json
+src/appmeta/
+
+# Generated data and code: edit the generator, not these.
+shared/data/
+shared/sky/ephemeris/generated.js
+
+# Provider replies and reference values recorded for the tests, kept byte for byte.
+test/fixtures/
+
+# Licence texts, kept as published.
+LICENSE
+src/LICENSE.txt
+src/NOTICE.txt
+
+# A compact table, kept ten entries to a line by hand.
+shared/scene/national-days.ts
