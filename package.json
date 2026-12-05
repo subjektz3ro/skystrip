@@ -29,7 +29,7 @@
     "node": ">=24 <26"
   },
   "devDependencies": {
-    "@busy-app/busy-lib": "0.21.1",
+    "@busy-app/busy-lib": "1.0.1",
     "@busy-app/cli": "0.6.0",
     "@eslint/js": "10.0.1",
     "@types/node": "24.19.4",
