@@ -151,51 +151,69 @@ test("collecting a reply's bytes converts whole blocks, with no iterator step pe
     return fromCharCode(...codes);
   };
   const bytes = new TextEncoder().encode(JSON.stringify({ unit: "°C", hours: Array(400).fill(12.5) }));
+  const response = new Response(bytes);
   try {
-    assert.equal(((await smallJson(chunked(bytes, 1460))) as { unit: string }).unit, "°C");
+    assert.equal(((await smallJson(response)) as { unit: string }).unit, "°C");
   } finally {
     typedArray[Symbol.iterator] = iterate;
     String.fromCharCode = fromCharCode;
   }
   assert.equal(steps, 0);
-  // At most one conversion per 128-byte block, plus one where each read ends.
-  assert.ok(
-    conversions <= Math.ceil(bytes.length / 128) + Math.ceil(bytes.length / 1460),
-    `${conversions} conversions`,
-  );
+  assert.equal(conversions, Math.ceil(bytes.length / 128));
 });
 
-/** A response of 101 bytes, and whether its reader has been released. */
-function oversized() {
-  let cancelled = false;
-  const stream = new ReadableStream({
-    start(c) {
-      c.enqueue(new Uint8Array(101));
-    },
-    cancel() {
-      cancelled = true;
+test("a long reply is converted in slices, giving way to the rest of the app between them", async () => {
+  const bytes = new TextEncoder().encode(JSON.stringify({ rest: "x".repeat(5000) }));
+  let otherWork = false;
+  setTimeout(() => (otherWork = true), 0);
+  await smallJson(new Response(bytes));
+  assert.equal(otherWork, true);
+});
+
+test("a short reply is converted without giving way", async () => {
+  let otherWork = false;
+  const timer = setTimeout(() => (otherWork = true), 0);
+  await smallJson(new Response('{"short":true}'));
+  clearTimeout(timer);
+  assert.equal(otherWork, false);
+});
+
+test("a reply is read whole, never through a stream reader", async () => {
+  // On firmware 1.5.1, freeing a spent stream reader can restart the bar.
+  const response = new Response('{"ok":true}');
+  Object.defineProperty(response, "body", {
+    get() {
+      throw new Error("the stream was used");
     },
   });
-  return { response: new Response(stream), released: () => cancelled };
-}
-
-test("a response over the size limit fails", async () => {
-  await assert.rejects(smallJson(oversized().response, 100), /too large/);
+  assert.deepEqual(await smallJson(response), { ok: true });
 });
 
-test("a response over the size limit has its reader released", async () => {
-  const reply = oversized();
-  await smallJson(reply.response, 100).catch(() => {});
-  assert.ok(reply.released());
+test("a response over the size limit fails", async () => {
+  await assert.rejects(smallJson(new Response(new Uint8Array(101)), 100), /too large/);
+});
+
+test("a response that declares more than the limit is released unread", async () => {
+  let released = false;
+  const body = new ReadableStream({
+    cancel() {
+      released = true;
+    },
+  });
+  await assert.rejects(smallJson(new Response(body, { headers: { "content-length": "101" } }), 100), /too large/);
+  assert.equal(released, true);
 });
 
 test("a response cut off mid-JSON fails", async () => {
   await assert.rejects(smallJson(new Response('{"broken":')), SyntaxError);
 });
 
-test("a stream that ends with a transport error instead of bytes fails as interrupted", async () => {
-  const fake = {
-    body: { getReader: () => ({ read: async () => ({ done: true, value: "TLS error" }), cancel: async () => {} }) },
+test("a reply lost in transit fails with the firmware's reason", async () => {
+  const lost = {
+    headers: new Headers(),
+    arrayBuffer: async () => {
+      throw new TypeError("TLS error");
+    },
   };
-  await assert.rejects(smallJson(fake as unknown as Response), /Interrupted/);
+  await assert.rejects(smallJson(lost as unknown as Response), /TLS error/);
 });

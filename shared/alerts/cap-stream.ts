@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Reads the National Weather Service alert feed as it streams in, keeping
-// only the fields named in `MASK` and handing over one alert at a time.
+// Reads the National Weather Service alert feed, keeping only the fields
+// named in `MASK` and handing over one alert at a time.
 //
 // The feed is GeoJSON with large polygons and long descriptions, far more
-// than fits the app's heap, so it cannot be buffered and passed to
-// JSON.parse. This is a small incremental JSON parser instead: everything is
-// checked for well-formedness, but only masked values are kept.
+// than fits the app's heap, so it cannot be passed to JSON.parse. Its bytes
+// stay in the firmware's memory (util/stream.ts, `bodyBytes`), and this small
+// incremental JSON parser reads them from there: everything is checked for
+// well-formedness, but only masked values are kept.
 import { MAX_REFERENCES } from "./cap.ts";
-import { utf8, utf8LeadBits, utf8Scalar, utf8Trail } from "../util/stream.ts";
+import { bodyBytes, discardBody, utf8, utf8LeadBits, utf8Scalar, utf8Trail } from "../util/stream.ts";
 
 /** What to keep of a value: all of it, the named properties, or every item of an array. */
 type Mask = true | { [key: string]: Mask } | [Mask];
@@ -57,7 +58,8 @@ const MAX_FEATURE_TEXT = 8192;
 /** Longest number or literal. */
 const MAX_SCALAR = 128;
 const MAX_RESPONSE_BYTES = 1024 * 1024;
-const MAX_CHUNK_BYTES = 16384;
+/** Bytes handed to the parser at once. */
+const FEED_SLICE_BYTES = 16384;
 /** Parsing yields to the rest of the app after this long. */
 const YIELD_AFTER_MS = 12;
 /** The parser hands back control after this many bytes, so a caller can check the clock. */
@@ -376,43 +378,35 @@ export class CapProjection {
 }
 
 /**
- * Streams `response` through a `CapProjection`, yielding to the rest of the
- * app between slices and stopping as soon as `valid` turns false.
+ * Reads `response` through a `CapProjection`, yielding to the rest of the app
+ * between slices and stopping as soon as `valid` turns false. A request
+ * already superseded has its body released unread.
  *
  * `receive` stages candidates only. Publish them after this promise resolves:
- * a malformed tail or a later transport failure invalidates the whole poll.
+ * a malformed tail or a transport failure invalidates the whole poll.
  */
 export async function projectCap(
   response: Response,
   receive: (feature: unknown) => void,
   valid: () => boolean = () => true,
 ): Promise<void> {
-  if (!response.body) throw new Error("Empty CAP response");
-  const reader = response.body.getReader();
+  if (!valid()) {
+    await discardBody(response);
+    throw new Error("CAP request superseded");
+  }
+  const bytes = await bodyBytes(response, MAX_RESPONSE_BYTES);
   const parser = new CapProjection(receive);
   let slice = Date.now();
-  try {
-    while (true) {
+  for (let at = 0; at < bytes.length; at += FEED_SLICE_BYTES) {
+    if (!valid()) throw new Error("CAP request superseded");
+    for (const checkpoint of parser.feed(bytes.subarray(at, at + FEED_SLICE_BYTES))) {
+      void checkpoint;
       if (!valid()) throw new Error("CAP request superseded");
-      const part = await reader.read();
-      if (part.done) {
-        if (part.value !== undefined) throw new Error("Interrupted CAP response");
-        parser.finish();
-        return;
-      }
-      if (!(part.value instanceof Uint8Array) || part.value.length > MAX_CHUNK_BYTES) {
-        throw new Error("CAP transport chunk exceeds budget");
-      }
-      for (const checkpoint of parser.feed(part.value)) {
-        void checkpoint;
-        if (!valid()) throw new Error("CAP request superseded");
-        if (Date.now() - slice >= YIELD_AFTER_MS) {
-          await new Promise<void>((resolve) => setTimeout(resolve, 0));
-          slice = Date.now();
-        }
+      if (Date.now() - slice >= YIELD_AFTER_MS) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        slice = Date.now();
       }
     }
-  } finally {
-    await reader.cancel();
   }
+  parser.finish();
 }

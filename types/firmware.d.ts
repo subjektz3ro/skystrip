@@ -25,13 +25,12 @@ interface RequestInit {
   body?: string;
 }
 
-interface ReadableStreamReader {
-  read(): Promise<{ done: boolean; value?: unknown }>;
-  cancel(): Promise<void>;
-}
-
+/**
+ * The firmware's stream also has getReader(), left out here on purpose: on
+ * firmware 1.5.1, freeing a spent reader can restart the bar (docs/DESIGN.md,
+ * "Runtime constraints").
+ */
 interface ReadableStream {
-  getReader(): ReadableStreamReader;
   cancel(): Promise<void>;
 }
 
@@ -41,6 +40,8 @@ interface Response {
   readonly headers: { get(name: string): string | null };
   /** Null when the response has no body. */
   readonly body: ReadableStream | null;
+  /** The whole body. Its bytes stay in the firmware's memory. */
+  arrayBuffer(): Promise<ArrayBuffer>;
   text(): Promise<string>;
 }
 

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Reads small provider responses and decodes their UTF-8. JerryScript has
-// ReadableStream but no TextDecoder, and every network buffer is bounded.
+// Reads provider responses and decodes their UTF-8. JerryScript has no
+// TextDecoder, and every network buffer is bounded. Bodies are read whole with
+// arrayBuffer(), never through a stream reader: on firmware 1.5.1, freeing a
+// spent reader can restart the bar (docs/DESIGN.md, "Runtime constraints").
 
 /**
  * How many continuation bytes follow a UTF-8 lead byte, or 0 for a byte that
@@ -68,48 +70,45 @@ export async function discardBody(response: Response): Promise<void> {
 /** The most a small JSON response may weigh, in bytes, unless a caller knows better. */
 export const SMALL_RESPONSE_BYTES = 16384;
 
+/** Bytes converted between yields, about one network read's worth on the bar. */
+const SLICE_BYTES = 2048;
+
 /**
- * The response body parsed as JSON. Fails, and releases the stream, when the
- * body is missing, interrupted, longer than `maxBytes`, or not valid UTF-8.
+ * A response's whole body. One that declares more than `maxBytes` is released
+ * unread; one that turns out longer is refused. The bytes stay in the
+ * firmware's memory, behind a small ArrayBuffer object in the app's heap.
+ */
+export async function bodyBytes(response: Response, maxBytes: number): Promise<Uint8Array> {
+  if (Number(response.headers.get("content-length")) > maxBytes) {
+    await discardBody(response);
+    throw new Error("Response too large");
+  }
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.length > maxBytes) throw new Error("Response too large");
+  return bytes;
+}
+
+/**
+ * The response body parsed as JSON. Fails when the body is longer than
+ * `maxBytes`, lost in transit, or not valid UTF-8 and JSON.
  */
 export async function smallJson(response: Response, maxBytes = SMALL_RESPONSE_BYTES): Promise<unknown> {
-  if (!response.body) throw new Error("Empty response");
-  const reader = response.body.getReader();
+  const bytes = await bodyBytes(response, maxBytes);
   const blocks: string[] = [];
-  let block = "";
-  let size = 0;
-  try {
-    while (true) {
-      const part = await reader.read();
-      if (part.done) {
-        // Firmware reports some stream failures as { done: true, value: error }.
-        if (part.value !== undefined) throw new Error("Interrupted response");
-        break;
-      }
-      const chunk: unknown = part.value;
-      // A chunk that is not bytes has no size to count against the limit, so
-      // it is refused the same way as one that does not fit.
-      const isBytes = chunk instanceof Uint8Array;
-      if (!isBytes || size + chunk.length > maxBytes) throw new Error("Response too large");
-      size += chunk.length;
-      // Repeatedly extending one string copies the whole response on JerryScript.
-      // Small native conversions bound the argument stack. Coalesce tiny reads
-      // too, so the block list stays small even on a byte-at-a-time stream.
-      // `apply` reads the bytes as an array-like; spreading them takes an
-      // iterator step per byte, which on the bar cost 1.4 s for a 6.6 KB reply
-      // against 106 ms this way.
-      for (let i = 0; i < chunk.length;) {
-        const end = Math.min(i + 128 - block.length, chunk.length);
-        block += String.fromCharCode.apply(null, chunk.subarray(i, end) as unknown as number[]);
-        i = end;
-        if (block.length === 128) {
-          blocks.push(block);
-          block = "";
-        }
-      }
-    }
-    return JSON.parse(utf8(blocks.join("") + block));
-  } finally {
-    await reader.cancel();
+  // Repeatedly extending one string copies the whole response on JerryScript,
+  // so 128-byte blocks are joined once. Small native conversions bound the
+  // argument stack. `apply` reads the bytes as an array-like; spreading them
+  // takes an iterator step per byte, which on the bar cost 1.4 s for a 6.6 KB
+  // reply against 106 ms this way. Yielding between slices keeps input and
+  // drawing responsive while a long reply is converted.
+  for (let i = 0; i < bytes.length; i += 128) {
+    if (i > 0 && i % SLICE_BYTES === 0) await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    blocks.push(String.fromCharCode.apply(null, bytes.subarray(i, i + 128) as unknown as number[]));
   }
+  let text = blocks.join("");
+  // The blocks and the undecoded text are let go before parsing, which is the
+  // reply's largest moment in the heap.
+  blocks.length = 0;
+  text = utf8(text);
+  return JSON.parse(text);
 }

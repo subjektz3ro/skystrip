@@ -241,20 +241,20 @@ never freeze. Demo presets with a day mean of -5 °C or colder show it.
 ## Only what was observed is shown
 
 - Per-byte JavaScript is slow on the bar: a plain `charCodeAt` loop costs about
-  35 µs a character. The small-response reader therefore converts up to 128
-  bytes per native call with `String.fromCharCode.apply` (spreading a typed
-  array takes an iterator step per byte, twelve times slower) and coalesces tiny
-  reads before joining blocks. UTF-8 is decoded by one regular-expression pass,
-  and ASCII is not decoded at all. A character loop would be quadratic: reading
-  a string by index walks it from the start once it holds any character from 128
-  up, and Open-Meteo replies always contain "°C". The 6.6 KB temperature history
-  is collected and decoded in about 0.17 s on the bar, with no synchronous
-  stretch longer than 28 ms. `Response.text()` is faster but unbounded, and the
-  providers send no `Content-Length` to check first.
-- Every provider response is read through a size-bounded reader and each field
-  is range-checked before use: `util/stream.ts` for ordinary responses, and the
-  streaming parser in `alerts/cap-stream.ts` for the alert feed, which is too
-  large to buffer.
+  35 µs a character. The small-response reader therefore converts 128 bytes per
+  native call with `String.fromCharCode.apply` (spreading a typed array takes an
+  iterator step per byte, twelve times slower) and yields every 2 KB. UTF-8 is
+  decoded by one regular-expression pass, and ASCII is not decoded at all. A
+  character loop would be quadratic: reading a string by index walks it from the
+  start once it holds any character from 128 up, and Open-Meteo replies always
+  contain "°C".
+- Every provider response is size-bounded and each field is range-checked before
+  use: `util/stream.ts` for ordinary responses, and the incremental parser in
+  `alerts/cap-stream.ts` for the alert feed, which is too large to parse whole
+  in the app's heap. Bodies are read with `arrayBuffer()`, whose bytes stay in
+  the firmware's memory. A body that declares a `Content-Length` over its limit
+  is released unread; the National Weather Service sends one, Open-Meteo does
+  not.
 - The forecast model and the nearest weather station expire independently after
   two hours. A stale reading is shown as missing, never as clear sky.
 - The forecast preview stops at the first missing or duplicated hour instead of
@@ -401,6 +401,14 @@ would stop the process mid-callback.
   busy. `backToLive` relies on both to show its cover before the slow scene
   choice.
 - There is no `TextDecoder`; `util/stream.ts` decodes UTF-8 by hand.
+- A response body is never read through a stream reader (`getReader()` or
+  `for await`). On firmware 1.5.1, when the garbage collector frees a spent
+  reader, the firmware runs queued promise jobs inside the collector
+  (`async_iterator_free_cb` in `js_readable_stream.c`); JerryScript then fails
+  an internal check (fatal error 120) and the bar restarts. The BUSY Bar
+  emulator, built from the same firmware sources, shows it within 100 cycles of
+  a loop that reads with a reader while other promises are pending, and not in
+  2,300 cycles of the same loop with `arrayBuffer()`.
 - There is no `String.prototype.normalize`; `util/text.ts` folds accents with a
   table, because the firmware's text is ASCII-only and one non-ASCII character
   fails the whole draw.

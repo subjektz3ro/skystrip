@@ -137,100 +137,106 @@ test("invalid UTF-8 is an error even inside a field that is not kept", () => {
   }
 });
 
-/**
- * A response whose stream delivers one whole feature and is then lost, counting
- * how often its reader is released.
- */
-function lostMidStream() {
-  let chunk = 0;
-  const released = { count: 0 };
+/** A one-feature reply that counts how often its body is read and released. */
+function countedReply(lost = false) {
+  const counts = { read: 0, released: 0 };
+  const text = JSON.stringify({ type: "FeatureCollection", features: [FEATURE] });
   const response = {
+    headers: new Headers(),
     body: {
-      getReader: () => ({
-        async read() {
-          return chunk++ === 0
-            ? { done: false, value: new TextEncoder().encode('{"features":[' + JSON.stringify(FEATURE) + ",") }
-            : { done: true, value: new Error("transport lost") };
-        },
-        async cancel() {
-          released.count++;
-        },
-      }),
+      async cancel() {
+        counts.released++;
+      },
+    },
+    async arrayBuffer() {
+      counts.read++;
+      if (lost) throw new TypeError("transport lost");
+      return new TextEncoder().encode(text).buffer;
     },
   } as unknown as Response;
-  return { response, released };
+  return { response, counts };
 }
 
-/** Reads a stream that is lost part-way, keeping what it delivers before then. */
-function readLostStream() {
-  const { response, released } = lostMidStream();
+/** Reads a reply that is lost in transit, keeping whatever it stages. */
+function readLostReply() {
+  const { response } = countedReply(true);
   const staged: unknown[] = [];
   let published = false;
   const read = (async () => {
     await projectCap(response, (feature) => staged.push(feature));
     published = true;
   })();
-  return { read, staged, published: () => published, released };
+  return { read, staged, published: () => published };
 }
 
-test("a stream lost part-way is an error, and nothing is published", async () => {
-  const lost = readLostStream();
-  await assert.rejects(lost.read, /Interrupted/);
+test("a reply lost in transit is an error, and nothing is published", async () => {
+  const lost = readLostReply();
+  await assert.rejects(lost.read, /transport lost/);
   assert.equal(lost.published(), false);
 });
 
-test("what a lost stream delivered before it broke off stays staged", async () => {
-  const lost = readLostStream();
+test("a reply lost in transit stages nothing", async () => {
+  const lost = readLostReply();
   await lost.read.catch(() => {});
-  assert.equal(lost.staged.length, 1);
+  assert.equal(lost.staged.length, 0);
 });
 
-test("a stream lost part-way has its reader released", async () => {
-  const lost = readLostStream();
-  await lost.read.catch(() => {});
-  assert.equal(lost.released.count, 1);
-});
-
-/** Reads a stream for a request that is no longer wanted, counting what it delivers. */
+/** Reads a reply for a request that is no longer wanted, counting what it delivers. */
 function readSuperseded() {
-  const { response, released } = lostMidStream();
+  const { response, counts } = countedReply();
   let delivered = 0;
   const read = projectCap(
     response,
     () => delivered++,
     () => false,
   );
-  return { read, delivered: () => delivered, released };
+  return { read, delivered: () => delivered, counts };
 }
 
 test("a superseded request stops before reading anything", async () => {
   const superseded = readSuperseded();
   await assert.rejects(superseded.read, /superseded/);
   assert.equal(superseded.delivered(), 0);
+  assert.equal(superseded.counts.read, 0);
 });
 
-test("a superseded request has its reader released", async () => {
+test("a superseded request has its body released unread", async () => {
   const superseded = readSuperseded();
   await superseded.read.catch(() => {});
-  assert.equal(superseded.released.count, 1);
+  assert.equal(superseded.counts.released, 1);
 });
 
-/** A complete reply of `count` features, delivered in one chunk and read without waiting. */
-function wholeReply(count: number): Response {
-  const chunks = [
-    new TextEncoder().encode(JSON.stringify({ type: "FeatureCollection", features: Array(count).fill(FEATURE) })),
-  ];
-  return {
-    body: {
-      getReader: () => ({
-        async read() {
-          const value = chunks.shift();
-          return value ? { done: false, value } : { done: true, value: undefined };
-        },
-        async cancel() {},
-      }),
+test("a feed is read whole, never through a stream reader", async () => {
+  // On firmware 1.5.1, freeing a spent stream reader can restart the bar.
+  const response = wholeReply(2);
+  Object.defineProperty(response, "body", {
+    get() {
+      throw new Error("the stream was used");
     },
-  } as unknown as Response;
+  });
+  const received: unknown[] = [];
+  await projectCap(response, (feature) => received.push(feature));
+  assert.equal(received.length, 2);
+});
+
+test("a feed that declares more than the budget is released unread", async () => {
+  let released = false;
+  const body = new ReadableStream({
+    cancel() {
+      released = true;
+    },
+  });
+  const response = new Response(body, { headers: { "content-length": String(1024 * 1024 + 1) } });
+  await assert.rejects(
+    projectCap(response, () => {}),
+    /too large/,
+  );
+  assert.equal(released, true);
+});
+
+/** A complete reply of `count` features. */
+function wholeReply(count: number): Response {
+  return new Response(JSON.stringify({ type: "FeatureCollection", features: Array(count).fill(FEATURE) }));
 }
 
 test("a long parse gives way to the rest of the app between slices, and still reads the whole reply", async (t) => {
@@ -257,7 +263,7 @@ test("a quick parse finishes without giving way", async (t) => {
 test("a request superseded part-way through a reply stops there, before the rest is passed on", async () => {
   let checks = 0;
   const received: unknown[] = [];
-  // Still wanted when reading starts and at the first checkpoint, and not after.
+  // Still wanted when reading starts and before the first slice, and not after.
   const wanted = () => ++checks <= 2;
   await assert.rejects(
     projectCap(wholeReply(3), (feature) => received.push(feature), wanted),
