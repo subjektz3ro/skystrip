@@ -1,8 +1,22 @@
-SkyStrip turns your BUSY Bar into a living pixel-art weather scene you can read
-at a glance. Turn the wheel to explore the next 24 hours, and press Start to
-switch between five animated landscapes. Each follows your local weather,
-daylight and season, with a sun and moon that rise and set close to their real
-times.
+SkyStrip draws the weather outside as a living pixel-art scene, anywhere in the
+world, with no account or key. Read it the way you would glance out of a window:
+everything in it comes from the live weather where you are.
+
+- **Rain and snow** fall while it rains or snows, and thunderstorms bring
+  lightning.
+- **Clouds** fill the sky from clear to overcast, with stars on clear nights.
+  **Haze and fog** thicken as visibility drops.
+- **Wind**, from leaves stirring to a gale, leans the trees and carries rain,
+  snow and smoke the way it really blows.
+- **Snow** builds up on the ground as it does outside.
+- **The sun and moon** rise and set close to their real times, and the moon
+  shows its phase.
+- **The seasons** show in the trees, worked out from your local temperatures.
+  The lake freezes over after a hard week of frost, and the Lakefront's far
+  shore shimmers on hot, still afternoons.
+
+The time and temperature sit on the scene. Turn the wheel to watch the next 24
+hours play out hour by hour, and press Start to switch between five landscapes.
 
 Each scene is assembled live from more than 18,000 pre-rendered animation
 layers, chosen for the weather, the light, the season and the time of day.

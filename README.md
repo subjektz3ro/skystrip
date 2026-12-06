@@ -2,13 +2,29 @@
 
 ![SkyStrip logo](branding/skystrip.png)
 
-A weather app for the [BUSY Bar](https://busy.app). It shows an animated scene
-that follows the conditions at your location: daylight, cloud, rain, snow, wind,
-fog, and a sun and moon that rise and set close to their real times.
+A weather app for the [BUSY Bar](https://busy.app) that draws the weather
+outside as a living pixel-art scene. Everything in it comes from the live
+conditions where you are: rain and snow, cloud and stars, fog, the wind's
+strength and direction, snow on the ground, and a sun and moon that rise and set
+close to their real times. Read it the way you would glance out of a window.
 
-It runs entirely on the bar, with no account, API key or companion service.
+It runs entirely on the bar, anywhere in the world, with no account, API key or
+companion service.
 
 ![A thunderstorm over the lakefront](docs/media/storm.gif)
+
+## A day and a year
+
+![A clear December day at the Lakefront, from before dawn to after dark](docs/media/day.gif)
+
+A clear December day at the Lakefront in 15-minute steps, 6 AM to 8 PM: dawn,
+the low winter sun and its glitter on the lake, sunset, and the city lights
+after dark.
+
+![The Grove in spring rain, summer sun, an autumn wind and winter snow](docs/media/seasons.gif)
+
+The Grove through the year, from the scene demo: spring rain, summer sun, an
+autumn wind and winter snow.
 
 ## Features
 
@@ -66,7 +82,7 @@ unscaled captures: 72×16 from the front, and 160×80 from the rear for
   ice from a week of frost.
 - **Display:** one draw at a time, with leases, recovery from lost replies, and
   staged reveals so a scene change never flashes.
-- **Code:** about 9,800 lines of TypeScript in 93 files, 1,293 app tests with at
+- **Code:** about 9,800 lines of TypeScript in 93 files, 1,297 app tests with at
   least 99% line coverage enforced, and 156 tests for the Python tools. CI runs
   the full check on every push to `main` and every pull request.
 
