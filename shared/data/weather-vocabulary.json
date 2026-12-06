@@ -1,0 +1,63 @@
+{
+  "CLOUD_AMOUNT": {
+    "BKN": 0.8,
+    "CLR": 0.0,
+    "FEW": 0.2,
+    "OVC": 1.0,
+    "SCT": 0.45,
+    "SKC": 0.0,
+    "VV": 1.0
+  },
+  "OBS_FOG_WORDS": [
+    "fog",
+    "fog_mist",
+    "freezing_fog",
+    "ice_fog"
+  ],
+  "OBS_OBSCURATION_ORDER": [
+    "ash",
+    "smoke",
+    "dust",
+    "haze"
+  ],
+  "OBS_OBSCURATION_WORDS": {
+    "ash": [
+      "volcanic_ash"
+    ],
+    "dust": [
+      "blowing_dust",
+      "blowing_sand",
+      "dust",
+      "dust_storm",
+      "dust_whirls",
+      "sand",
+      "sand_storm"
+    ],
+    "haze": [
+      "haze"
+    ],
+    "smoke": [
+      "smoke"
+    ]
+  },
+  "OBS_RAIN_WORDS": [
+    "drizzle",
+    "freezing_drizzle",
+    "freezing_rain",
+    "hail",
+    "rain",
+    "rain_showers"
+  ],
+  "OBS_SNOW_WORDS": [
+    "blowing_snow",
+    "ice_pellets",
+    "sleet",
+    "snow",
+    "snow_grains",
+    "snow_pellets",
+    "snow_showers"
+  ],
+  "OBS_THUNDER_WORDS": [
+    "thunderstorms"
+  ]
+}

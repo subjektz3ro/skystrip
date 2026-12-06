@@ -1,0 +1,11 @@
+# Ruff settings for the Python developer tools in this directory.
+#
+#   npm run lint:tools
+
+line-length = 100
+# The interpreter the tools run under; see .python-version.
+target-version = "py312"
+
+[lint]
+# pycodestyle, Pyflakes, import sorting, flake8-bugbear and pyupgrade.
+select = ["E", "F", "I", "B", "UP"]

@@ -1,0 +1,50 @@
+{
+  "name": "skystrip",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Animated live weather scenes with a 24-hour forecast on the wheel.",
+  "author": "subjektz3ro",
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "build": "COPYFILE_DISABLE=1 busy-cli build",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json",
+    "lint": "eslint .",
+    "lint:tools": "uv run --with-requirements tools/requirements.txt ruff format --check tools && uv run --with-requirements tools/requirements.txt ruff check tools",
+    "typecheck:tools": "uv run --with-requirements tools/requirements.txt mypy --config-file tools/mypy.ini tools",
+    "test:tools": "uv run --with-requirements tools/requirements.txt pytest tools/tests -q",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "node --test --test-timeout=30000 \"test/**/*.test.ts\"",
+    "test:coverage": "node --test --test-timeout=30000 --experimental-test-coverage --test-coverage-include=\"shared/**\" --test-coverage-lines=99 --test-coverage-branches=95 --test-coverage-functions=97 \"test/**/*.test.ts\"",
+    "check:package": "uv run --with-requirements tools/requirements.txt python tools/check_package.py",
+    "install:usb": "uv run --with-requirements tools/requirements.txt python tools/install_usb.py",
+    "check": "npm run typecheck && npm run lint && npm run lint:tools && npm run typecheck:tools && npm run format:check && npm run test:coverage && npm run test:tools && npm run build && npm run check:package",
+    "app:install": "busy-cli app install",
+    "app:uninstall": "busy-cli app uninstall",
+    "app:run": "busy-cli app run",
+    "app:stop": "busy-cli app stop"
+  },
+  "engines": {
+    "node": ">=24 <26"
+  },
+  "devDependencies": {
+    "@busy-app/busy-lib": "0.21.1",
+    "@busy-app/cli": "0.6.0",
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.4",
+    "eslint": "10.16.0",
+    "globals": "17.14.0",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vite": "8.4.0"
+  },
+  "overrides": {
+    "vite": "$vite"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/subjektz3ro/skystrip.git"
+  }
+}

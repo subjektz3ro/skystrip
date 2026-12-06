@@ -1,0 +1,357 @@
+[
+  {
+    "country": "EE",
+    "query": "10314",
+    "matches": true,
+    "response": {
+      "type": "FeatureCollection",
+      "features": [
+        {
+          "type": "Feature",
+          "properties": {
+            "osm_key": "place",
+            "osm_value": "postcode",
+            "type": "other",
+            "name": "10314",
+            "locality": "Sitsi",
+            "district": "P\u00f5hja-Tallinn",
+            "city": "Tallinn",
+            "county": "Harju County",
+            "country": "Estonia",
+            "countrycode": "EE",
+            "extent": [
+              24.644444117389515,
+              59.479537887002294,
+              24.75018522712675,
+              59.42570131669867
+            ]
+          },
+          "geometry": {
+            "type": "Point",
+            "coordinates": [
+              24.697312963414632,
+              59.452619675
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "country": "US",
+    "query": "10314",
+    "matches": true,
+    "response": {
+      "type": "FeatureCollection",
+      "features": [
+        {
+          "type": "Feature",
+          "properties": {
+            "osm_key": "place",
+            "osm_value": "postcode",
+            "type": "other",
+            "name": "10314",
+            "district": "Staten Island",
+            "city": "New York",
+            "state": "New York",
+            "country": "United States",
+            "countrycode": "US",
+            "extent": [
+              -74.2064845416387,
+              40.64883336226081,
+              -74.08829874329217,
+              40.5587547615353
+            ]
+          },
+          "geometry": {
+            "type": "Point",
+            "coordinates": [
+              -74.1473909958596,
+              40.60379424140815
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "country": "US",
+    "query": "02108",
+    "matches": true,
+    "response": {
+      "type": "FeatureCollection",
+      "features": [
+        {
+          "type": "Feature",
+          "properties": {
+            "osm_key": "place",
+            "osm_value": "postcode",
+            "type": "other",
+            "name": "02108",
+            "district": "Beacon Hill",
+            "city": "Boston",
+            "county": "Suffolk",
+            "state": "Massachusetts",
+            "country": "United States",
+            "countrycode": "US",
+            "extent": [
+              -71.12661002332165,
+              42.402588285853845,
+              -71.0052596795786,
+              42.31258589950576
+            ]
+          },
+          "geometry": {
+            "type": "Point",
+            "coordinates": [
+              -71.06593653878505,
+              42.35758729077102
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "country": "GB",
+    "query": "SW1A 1AA",
+    "matches": true,
+    "response": {
+      "type": "FeatureCollection",
+      "features": [
+        {
+          "type": "Feature",
+          "properties": {
+            "osm_key": "place",
+            "osm_value": "postcode",
+            "type": "other",
+            "name": "SW1A 1AA",
+            "district": "Westminster",
+            "city": "London",
+            "state": "England",
+            "country": "United Kingdom",
+            "countrycode": "GB",
+            "extent": [
+              -0.15186791209855807,
+              51.5076238156511,
+              -0.13172323054170723,
+              51.49505107541907
+            ]
+          },
+          "geometry": {
+            "type": "Point",
+            "coordinates": [
+              -0.1417955,
+              51.50133745
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "country": "CA",
+    "query": "H2Y 1C6",
+    "matches": false,
+    "response": {
+      "type": "FeatureCollection",
+      "features": []
+    }
+  },
+  {
+    "country": "DE",
+    "query": "10115",
+    "matches": true,
+    "response": {
+      "type": "FeatureCollection",
+      "features": [
+        {
+          "type": "Feature",
+          "properties": {
+            "osm_type": "R",
+            "osm_id": 1402156,
+            "osm_key": "place",
+            "osm_value": "postcode",
+            "type": "other",
+            "name": "10115",
+            "district": "Mitte",
+            "city": "Berlin",
+            "country": "Germany",
+            "countrycode": "DE",
+            "extent": [
+              13.3652242,
+              52.5401484,
+              13.4012965,
+              52.5237433
+            ]
+          },
+          "geometry": {
+            "type": "Point",
+            "coordinates": [
+              13.384557071160947,
+              52.53219143513144
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "country": "AU",
+    "query": "2000",
+    "matches": true,
+    "response": {
+      "type": "FeatureCollection",
+      "features": [
+        {
+          "type": "Feature",
+          "properties": {
+            "osm_type": "R",
+            "osm_id": 21305597,
+            "osm_key": "place",
+            "osm_value": "postcode",
+            "type": "other",
+            "name": "2000",
+            "district": "Sydney",
+            "city": "Sydney",
+            "state": "New South Wales",
+            "country": "Australia",
+            "countrycode": "AU",
+            "extent": [
+              151.1970047,
+              -33.8535496,
+              151.223011,
+              -33.8857975
+            ]
+          },
+          "geometry": {
+            "type": "Point",
+            "coordinates": [
+              151.2082148559735,
+              -33.868450898369794
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "country": "IN",
+    "query": "110001",
+    "matches": true,
+    "response": {
+      "type": "FeatureCollection",
+      "features": [
+        {
+          "type": "Feature",
+          "properties": {
+            "osm_key": "place",
+            "osm_value": "postcode",
+            "type": "other",
+            "name": "110001",
+            "city": "New Delhi",
+            "county": "New Delhi",
+            "state": "Delhi",
+            "country": "India",
+            "countrycode": "IN",
+            "extent": [
+              77.16710350865021,
+              28.674626503289627,
+              77.26933333752503,
+              28.58442976686146
+            ]
+          },
+          "geometry": {
+            "type": "Point",
+            "coordinates": [
+              77.21821951254753,
+              28.62952829961977
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "country": "JP",
+    "query": "100-0001",
+    "matches": true,
+    "response": {
+      "type": "FeatureCollection",
+      "features": [
+        {
+          "type": "Feature",
+          "properties": {
+            "osm_key": "place",
+            "osm_value": "postcode",
+            "type": "other",
+            "name": "100-0001",
+            "district": "Chiyoda",
+            "city": "Tokyo",
+            "country": "Japan",
+            "countrycode": "JP",
+            "extent": [
+              139.71946981411307,
+              35.71177481280572,
+              139.7857633967386,
+              35.65768916115018
+            ]
+          },
+          "geometry": {
+            "type": "Point",
+            "coordinates": [
+              139.752616325,
+              35.68473205
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "country": "BR",
+    "query": "01001-000",
+    "matches": true,
+    "response": {
+      "type": "FeatureCollection",
+      "features": [
+        {
+          "type": "Feature",
+          "properties": {
+            "osm_key": "place",
+            "osm_value": "postcode",
+            "type": "other",
+            "name": "01001-000",
+            "district": "S\u00e9",
+            "city": "S\u00e3o Paulo",
+            "state": "S\u00e3o Paulo",
+            "country": "Brazil",
+            "countrycode": "BR",
+            "extent": [
+              -46.68262174689887,
+              -23.505379116591712,
+              -46.5846813587954,
+              -23.595670365501878
+            ]
+          },
+          "geometry": {
+            "type": "Point",
+            "coordinates": [
+              -46.633652247826085,
+              -23.55052487826087
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "country": "EE",
+    "query": "99999",
+    "matches": false,
+    "response": {
+      "type": "FeatureCollection",
+      "features": []
+    }
+  }
+]

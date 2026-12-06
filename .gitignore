@@ -1,0 +1,17 @@
+node_modules/
+dist/
+*.log
+__pycache__/
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+
+# Environment files tend to hold secrets
+.env
+.env.*
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+*.sw?
