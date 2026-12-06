@@ -35,11 +35,8 @@ layers, chosen for the weather, the light, the season and the time of day.
 - **Severe weather warnings** in the United States and its territories, from the
   National Weather Service. Other countries get weather and forecast without
   warnings.
-- **Weather effects**: lightning in a thunderstorm, wind-driven rain and snow,
-  waves breaking on the lakefront, low cloud over the towers, sun and moon
-  glitter on the lake, the far shore shimmering across the water on hot, still
-  afternoons, snow that glistens now and then, and a lake that freezes over
-  after a hard week of frost.
+- **Weather effects**: waves breaking on the lakefront, low cloud over the
+  towers, sun and moon glitter on the lake, and snow that glistens now and then.
 - **Details**: chimney smoke in the cold, a campfire that rain puts out,
   rush-hour traffic, autumn leaves, fireflies on warm nights, Christmas and
   Halloween decorations in every scene, with candle-lit pumpkins and lights that
