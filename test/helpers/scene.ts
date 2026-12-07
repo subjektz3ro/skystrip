@@ -8,6 +8,7 @@ import { demoInput, DEMO_PRESETS } from "../../shared/scene/demo.ts";
 import type { DemoPreset } from "../../shared/scene/demo.ts";
 import { DEFAULT_SCENE_SETTINGS } from "../../shared/model/preferences.ts";
 import { planScene } from "../../shared/scene/plan.ts";
+import index from "../../shared/data/catalog-index.json" with { type: "json" };
 import type { SceneInput, SceneName, SceneWeather, SkyEnvironment } from "../../shared/model/scene.ts";
 
 /** Fair, mild weather with a light easterly, unless a field is overridden. */
@@ -118,3 +119,16 @@ export const has = (input: SceneInput, name: string) => layer(input, name) !== "
 
 /** The ids of every layer planned for `input`, back to front. */
 export const layerIds = (input: SceneInput) => planScene(input).layers.map((candidate) => candidate.id);
+
+/** The light kind of the plan's light layer, such as "lhn" for the House's moonlit night. */
+export function lightKind(input: SceneInput): string {
+  const light = planned(input, "light");
+  assert.ok(light, "every scene has a light layer");
+  const bank = parseInt(light.path.slice(-8, -5), 16);
+  const id = bank * 64 + parseInt(light.section, 16);
+  for (const [kind, table] of Object.entries(index as Record<string, { d: number[]; o?: number }>)) {
+    const size = table.d.reduce((a, b) => a * b, 1);
+    if (table.o !== undefined && id >= table.o && id < table.o + size) return kind;
+  }
+  throw new Error("The light layer is not in any light block");
+}

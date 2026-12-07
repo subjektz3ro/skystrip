@@ -67,7 +67,8 @@ function forestLayers(c: Conditions, add: Add): void {
     const lean = wind >= WIND.stir ? windSide(c.weather) + 1 : 1;
     add("campfire", packagedAsset(KIND.campfire, [strength, lean, c.seed]), Z.groundDetail);
   }
-  if (c.dry) add("bunny", packagedAsset(KIND.bunny, [c.cloud, c.light, c.seed]), Z.groundProp);
+  // The bunny hops over the light, as the traffic drives over it.
+  if (c.dry) add("bunny", packagedAsset(KIND.bunny, [c.cloud, c.light, c.seed]), Z.traffic);
 }
 
 function skylineLayers(c: Conditions, add: Add): void {
@@ -86,15 +87,18 @@ function skylineLayers(c: Conditions, add: Add): void {
   add("city-traffic", { path: DETAIL_BANKS.cityTraffic.path, section: sectionName(traffic) }, Z.traffic);
 
   if (night || c.weather.thunder) {
-    // Lit windows: a daytime storm, the evening, the small hours, or otherwise.
-    let occupancy = 1;
-    if (!night) occupancy = 3;
-    else if (hour >= 17 && hour <= 22) occupancy = 2;
-    else if (hour >= 23 || hour < 5) occupancy = 0;
-    const colours = c.holiday ? 1 + holidayIndex(c.holiday) : 0;
-    const windows = (occupancy * 3 + c.seed) * 3 + colours;
-    add("windows", { path: DETAIL_BANKS.cityWindows.path, section: sectionName(windows) }, Z.windows);
+    add("windows", { path: DETAIL_BANKS.cityWindows.path, section: sectionName(cityWindows(c)) }, Z.windows);
   }
+}
+
+/** Which towers' windows are lit: a daytime storm, the evening, the small hours, or otherwise. */
+function cityWindows(c: Conditions): number {
+  const { hour } = c;
+  let occupancy = 1;
+  if (c.elevation >= 0) occupancy = 3;
+  else if (hour >= 17 && hour <= 22) occupancy = 2;
+  else if (hour >= 23 || hour < 5) occupancy = 0;
+  return (occupancy * 3 + c.seed) * 3 + holidaySource(c);
 }
 
 /**
@@ -140,6 +144,17 @@ function lakefrontDetails(c: Conditions, moon: Moon, add: Add): void {
   }
 }
 
+/** How a scene's light layers are found: their kind prefix, the foliage states
+ * they distinguish, and which of the scene's own light sources are showing. */
+export interface SceneLight {
+  prefix: string;
+  seasons: number;
+  source(c: Conditions): number;
+}
+
+/** A holiday's decorations are the only lights a scene has of its own. */
+const holidaySource = (c: Conditions): number => (c.holiday ? 1 + holidayIndex(c.holiday) : 0);
+
 /** Everything that differs between scenes. Adding a scene means adding an entry here. */
 export interface SceneArt {
   /** Layer id of the backdrop; kept stable so a running player is reused. */
@@ -150,10 +165,8 @@ export interface SceneArt {
   moon: string;
   clouds: string;
   wind: string;
-  /** Light the moon casts on the ground, where the scene has such a layer. */
-  moonlight: string | null;
-  /** Moonlight is masked by the state of the grass it falls on. */
-  moonlitGrass: boolean;
+  /** The scene's light layers (`light.ts`). */
+  light: SceneLight;
   /** Fireflies gather on warm summer nights. */
   fireflies: boolean;
   /** Falling autumn leaves, where they are a separate layer. */
@@ -184,8 +197,6 @@ const WORLD_SKY = {
   skyExtra: [],
   clouds: KIND.clouds,
   wind: KIND.wind,
-  moonlight: null,
-  moonlitGrass: false,
   leaves: null,
   orbit: false,
   chimney: false,
@@ -201,8 +212,8 @@ export const SCENE_ART: Record<SceneName, SceneArt> = {
     moon: KIND.houseMoon,
     clouds: KIND.houseClouds,
     wind: KIND.houseWind,
-    moonlight: KIND.houseMoonlight,
-    moonlitGrass: true,
+    // The window's light (TV break, television or small-hours lamp) and the holiday's.
+    light: { prefix: "lh", seasons: 2, source: (c) => c.window * 3 + holidaySource(c) },
     fireflies: true,
     leaves: DETAIL_BANKS.houseLeaves,
     orbit: false,
@@ -216,7 +227,8 @@ export const SCENE_ART: Record<SceneName, SceneArt> = {
   forest: {
     ...WORLD_SKY,
     moon: KIND.forestMoon,
-    moonlight: KIND.forestMoonlight,
+    // The campfire burns from dusk until rain or snow puts it out; the tent glows regardless.
+    light: { prefix: "lf", seasons: 1, source: (c) => (c.elevation < LAMPS_BELOW && c.dry ? 1 : 0) },
     fireflies: true,
     leaves: DETAIL_BANKS.forestLeaves,
     orbit: true,
@@ -228,7 +240,7 @@ export const SCENE_ART: Record<SceneName, SceneArt> = {
   skyline: {
     ...WORLD_SKY,
     moon: KIND.skylineMoon,
-    moonlight: KIND.skylineMoonlight,
+    light: { prefix: "lk", seasons: 1, source: cityWindows },
     fireflies: false,
     city: true,
     glow: 2,
@@ -240,6 +252,7 @@ export const SCENE_ART: Record<SceneName, SceneArt> = {
     fireflies: true,
     leaves: DETAIL_BANKS.groveLeaves,
     decorations: 1,
+    light: { prefix: "lg", seasons: 2, source: holidaySource },
     glow: 3,
     trees: 2,
     // Rendered calm, and with a breeze from each side.
@@ -256,6 +269,7 @@ export const SCENE_ART: Record<SceneName, SceneArt> = {
     city: true,
     overWater: true,
     decorations: 2,
+    light: { prefix: "lw", seasons: 1, source: holidaySource },
     details: lakefrontDetails,
     // Rendered for one season and one steady breeze.
     // Only distant things shimmer in the heat, and only here does the view

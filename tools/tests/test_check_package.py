@@ -21,6 +21,7 @@ from support import (
     PREFIX,
     ROAD_BANK,
     SCENE_BANK,
+    SCENE_SECTIONS,
     SCRIPT,
     TRAFFIC_BANK,
     UI_CUE,
@@ -609,3 +610,26 @@ def test_tree_growth_missing_bank_fails(app: TinyApp) -> None:
     app.set_bank(path, anim_bank(64))
     app.edit_json(DETAILS, tree0={"path": path, "section": "00"})
     assert "Missing detail bank 'tree1'" in failure(app)
+
+
+# Light layers are blocks found by calculation: every id in the block must exist.
+
+
+def test_block_table_inside_the_packaged_sections_passes(app: TinyApp) -> None:
+    app.edit_json(INDEX, lcg={"d": [2, 2], "o": 0})
+
+    app.check()
+
+
+def test_block_table_running_past_the_packaged_sections_fails(app: TinyApp) -> None:
+    app.edit_json(INDEX, lcg={"d": [2, 40], "o": 0})
+
+    assert f"Lookup table 'lcg' selects section {SCENE_SECTIONS:02x} of {SCENE_BANK}" in failure(
+        app
+    )
+
+
+def test_block_table_with_a_negative_offset_is_malformed(app: TinyApp) -> None:
+    app.edit_json(INDEX, lcg={"d": [1], "o": -1})
+
+    assert "Lookup table 'lcg' in catalog-index.json is malformed" in failure(app)

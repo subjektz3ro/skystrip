@@ -1,7 +1,7 @@
 {
   "name": "skystrip",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Animated live weather scenes with a 24-hour forecast on the wheel.",
   "author": "subjektz3ro",
   "type": "module",

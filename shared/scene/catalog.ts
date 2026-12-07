@@ -29,9 +29,12 @@ const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/
 /**
  * `d` gives the dimensions. Asset ids occupy `b` bits each, most significant
  * first; all-one bits mean missing. `v` is flat, or `q` selects shared rows
- * from `r`, with `s` entries per row and `w` bits per row id.
+ * from `r`, with `s` entries per row and `w` bits per row id. A block (`o`)
+ * holds its entries in consecutive assets from `o`, in index order.
  */
-type LookupTable = { d: number[]; b: number } & ({ v: string } | { q: string; w: number; s: number; r: string[] });
+type LookupTable =
+  | ({ d: number[]; b: number } & ({ v: string } | { q: string; w: number; s: number; r: string[] }))
+  | { d: number[]; o: number };
 const TABLES: Record<string, LookupTable> = index;
 
 function hex(value: number, digits: number): string {
@@ -59,6 +62,11 @@ function entry(data: string, position: number, width: number): number {
 export function packagedAsset(kind: string, args: number[]): Asset {
   const table = TABLES[kind];
   if (!table) throw new Error("Unknown animation kind");
+  return assetAt(table, args);
+}
+
+/** The animation a table holds at the given index along each of its dimensions. */
+export function assetAt(table: LookupTable, args: number[]): Asset {
   let offset = 0;
   for (let i = 0; i < table.d.length; i++) {
     if (!Number.isInteger(args[i]) || args[i] < 0 || args[i] >= table.d[i]) {
@@ -66,6 +74,7 @@ export function packagedAsset(kind: string, args: number[]): Asset {
     }
     offset = offset * table.d[i] + args[i];
   }
+  if ("o" in table) return assetPath(table.o + offset);
   let data: string;
   if ("q" in table) {
     data = table.r[entry(table.q, Math.floor(offset / table.s), table.w)];
@@ -75,6 +84,10 @@ export function packagedAsset(kind: string, args: number[]): Asset {
   }
   const asset = entry(data, offset, table.b);
   if (asset === (1 << table.b) - 1) throw new Error("No packaged animation for these conditions");
+  return assetPath(asset);
+}
+
+function assetPath(asset: number): Asset {
   const bank = Math.floor(asset / SECTIONS_PER_BANK);
   const path = `${version.prefix}${hex(Math.floor(bank / BANKS_PER_DIRECTORY), 2)}/${hex(bank, 3)}.anim`;
   if (path.length > MAX_PATH) throw new Error("Animation path exceeds the firmware limit");

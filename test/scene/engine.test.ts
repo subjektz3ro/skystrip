@@ -15,7 +15,7 @@ import type { SceneName } from "../../shared/model/scene.ts";
 import { deferred } from "../helpers/app.ts";
 import type { Draw, Drawn } from "../helpers/app.ts";
 import { fakeClock } from "../helpers/clock.ts";
-import { sceneInput } from "../helpers/scene.ts";
+import { inputFor, planned, ref, sceneInput } from "../helpers/scene.ts";
 
 /** The corner clock shows the time, then from this far into each cycle the temperature. */
 const TEMPERATURE_FROM_MS = 5600;
@@ -294,15 +294,16 @@ test("a change of weather retires the layers the new weather does not have", asy
 /** The house as the moon sets: the fixture's night, with the moon below its horizon. */
 const moonDown = () => sceneInput({ environment: { lunar: { elevation: -1, horizon: 0.125, arc: 0.5 } } });
 
-test("moonset retires the moon and its light in the same draw", async (t) => {
+test("moonset retires the moon and changes its light in the same draw", async (t) => {
   const h = harness(t);
   await h.show(sceneInput());
+  const where = (element: { path?: string; section?: string }) => `${element.path}#${element.section}`;
+  const lit = where(h.onBar().get("layer-light")!);
   h.engine.request(moonDown());
   await h.advance();
-  for (const id of ["layer-moon", "layer-moonlight"]) {
-    assert.equal(h.last(id).display_until, "1", id);
-    assert.ok(!h.onBar().has(id), id);
-  }
+  assert.equal(h.last("layer-moon").display_until, "1");
+  assert.ok(!h.onBar().has("layer-moon"));
+  assert.notEqual(where(h.last("layer-light")), lit, "the moonless night's light");
 });
 
 test("moonset does not send the house again", async (t) => {
@@ -317,12 +318,14 @@ test("moonrise puts the moon and its light back over the same house", async (t) 
   const h = harness(t);
   await h.show(sceneInput());
   const house = h.onBar().get("layer-house")!.path;
+  const where = (element: { path?: string; section?: string }) => `${element.path}#${element.section}`;
+  const lit = where(h.onBar().get("layer-light")!);
   h.engine.request(moonDown());
   await h.advance();
   h.engine.request(sceneInput());
   await h.advance();
   assert.ok(h.onBar().has("layer-moon"));
-  assert.ok(h.onBar().has("layer-moonlight"));
+  assert.equal(where(h.onBar().get("layer-light")!), lit, "the moonlit night's light again");
   assert.equal(h.onBar().get("layer-house")!.path, house);
 });
 
@@ -377,12 +380,46 @@ test("a layer whose section changes within its bank is sent again under the same
   const h = harness(t);
   await h.show(sceneInput());
   const before = h.onBar().get("layer-moon")!;
-  h.engine.request(sceneInput({ environment: { moonPhase: 13 } }));
+  // A waxing gibbous moon: another disc in the same bank as the full moon's.
+  h.engine.request(sceneInput({ environment: { moonPhase: 11 } }));
   await h.advance();
   const after = h.onBar().get("layer-moon")!;
   assert.equal(before.path, after.path);
   assert.notEqual(before.section, after.section);
   assert.ok(ids(h.draws.at(-1)!).includes("layer-moon"));
+});
+
+/** Whether this draw starts the layer again from its first frame. */
+const restarts = (draw: Draw, id: string) =>
+  draw.elements.some(
+    (element) => element.id === id && element.display_until !== "1" && element.await_previous_end !== true,
+  );
+
+test("a change of scene during fireworks starts the bursts again with the light they throw", async (t) => {
+  const h = harness(t);
+  await h.show(inputFor("FIREWORKS", "house"));
+  await h.advance(3000);
+  const from = h.draws.length;
+  h.engine.request(inputFor("FIREWORKS", "grove"));
+  await h.advance(1000);
+  const draws = h.draws.slice(from).filter((draw) => restarts(draw, "layer-fireworks-glow"));
+  assert.ok(draws.length, "the light on the scene changes with the scene");
+  for (const draw of draws) assert.ok(restarts(draw, "layer-fireworks"), "the bursts start again with their light");
+});
+
+test("a change in the light the TV throws starts the TV again with it", async (t) => {
+  const h = harness(t);
+  const evening = (sun: number) => inputFor("MOONLIT", "house", { hour: 20, sun });
+  assert.equal(ref(planned(evening(-6), "window")), ref(planned(evening(-8), "window")), "the TV plays on");
+  assert.notEqual(ref(planned(evening(-6), "lamplight")), ref(planned(evening(-8), "lamplight")), "its light changes");
+  await h.show(evening(-6));
+  await h.advance(3000);
+  const from = h.draws.length;
+  h.engine.request(evening(-8));
+  await h.advance(1000);
+  const draws = h.draws.slice(from).filter((draw) => restarts(draw, "layer-lamplight"));
+  assert.ok(draws.length, "the light changes as the sky darkens");
+  for (const draw of draws) assert.ok(restarts(draw, "layer-window"), "the TV starts again with its light");
 });
 
 test("a scene that cannot be prepared is reported as an error", async (t) => {

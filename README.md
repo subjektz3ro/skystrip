@@ -6,7 +6,9 @@ A weather app for the [BUSY Bar](https://busy.app) that draws the weather
 outside as a living pixel-art scene. Everything in it comes from the live
 conditions where you are: rain and snow, cloud and stars, fog, the wind's
 strength and direction, snow on the ground, and a sun and moon that rise and set
-close to their real times. Read it the way you would glance out of a window.
+close to their real times. Their light falls on the scene: shadows turn and
+stretch with the sun, moonlight changes with the phase, and windows and lamps
+light the ground after dark. Read it the way you would glance out of a window.
 
 It runs entirely on the bar, anywhere in the world, with no account, API key or
 companion service.
@@ -41,6 +43,8 @@ autumn wind and winter snow.
   sun and moon glitter on water, fog, haze and smoke, heat shimmer over the
   Lakefront's far shore on hot afternoons, glistening snow, and a lake that
   freezes after a week of hard frost.
+- Light: shadows turn and stretch with the sun, the moon lights the night by its
+  phase, and the campfire, windows and lamps light what is around them.
 - Trees that bud, leaf, colour and go bare with the local temperature history,
   in either hemisphere.
 - Seasonal and timed details: chimney smoke, a campfire, rush-hour traffic, lit
@@ -67,8 +71,8 @@ unscaled captures: 72×16 from the front, and 160×80 from the rear for
 
 ## Under the hood
 
-- **Art:** 18,780 pre-rendered animation variants in 296 banks (about 96 MB),
-  chosen at run time through 47 bit-packed lookup tables in the app's script,
+- **Art:** 23,706 pre-rendered animation variants in 400 banks (about 93 MB),
+  chosen at run time through 85 bit-packed lookup tables in the app's script,
   which the firmware limits to 256,000 bytes.
 - **Astronomy:** sun and moon positions, lunar phases and eclipses, from an
   ephemeris generated from Astral.
@@ -82,9 +86,9 @@ unscaled captures: 72×16 from the front, and 160×80 from the rear for
   ice from a week of frost.
 - **Display:** one draw at a time, with leases, recovery from lost replies, and
   staged reveals so a scene change never flashes.
-- **Code:** about 9,800 lines of TypeScript in 93 files, 1,297 app tests with at
-  least 99% line coverage enforced, and 156 tests for the Python tools. CI runs
-  the full check on every push to `main` and every pull request.
+- **Code:** about 10,000 lines of TypeScript in 94 files, 1,324 app tests with
+  at least 99% line coverage enforced, and 160 tests for the Python tools. CI
+  runs the full check on every push to `main` and every pull request.
 
 [docs/DESIGN.md](docs/DESIGN.md) explains each part and the firmware behaviour
 it depends on.

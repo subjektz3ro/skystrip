@@ -7,19 +7,27 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import index from "../../shared/data/catalog-index.json" with { type: "json" };
 import version from "../../shared/data/catalog-version.json" with { type: "json" };
-import { DETAIL_BANKS, nearest, packagedAsset, sectionName, SECTIONS_PER_BANK } from "../../shared/scene/catalog.ts";
+import {
+  assetAt,
+  DETAIL_BANKS,
+  nearest,
+  packagedAsset,
+  sectionName,
+  SECTIONS_PER_BANK,
+} from "../../shared/scene/catalog.ts";
 
-/** A table as stored: flat in `v`, or as rows `r` of `s` entries picked by `q`. */
+/** A table as stored: flat in `v`, rows `r` of `s` entries picked by `q`, or a block from `o`. */
 interface Table {
   d: number[];
   b: number;
+  o?: number;
   w?: number;
   v?: string;
   r?: string[];
   s?: number;
   q?: string;
 }
-const TABLES: Record<string, Table> = index;
+const TABLES = index as unknown as Record<string, Table>;
 const BANKS_PER_DIRECTORY = 128;
 /** The entry that marks a combination the art pipeline never rendered. */
 const MISSING = 0xffff;
@@ -32,6 +40,7 @@ const words = (base64: string, width: number, count: number) => {
 /** Every asset number of a table, in the order of its combinations. */
 function assetNumbers(table: Table): number[] {
   const count = table.d.reduce((a, b) => a * b, 1);
+  if (table.o !== undefined) return Array.from({ length: count }, (_, i) => table.o! + i);
   const rows = table.r?.map((row) => words(row, table.b, table.s!));
   const values = table.q
     ? words(table.q, table.w!, count / table.s!).flatMap((row) => rows![row])
@@ -157,5 +166,29 @@ test("detail banks are addressed by name, each with its own file", () => {
   for (const path of paths) {
     assert.match(path, /^appmeta\/details\/[a-z][0-9a-f]{16}\.anim$/);
     assert.ok(path.length <= 64, path);
+  }
+});
+
+// --- Blocks: light layers are found by calculation, not by lookup ---
+
+test("a block finds each entry by its position in index order", () => {
+  // Entry [1, 2] of a 2×3 block starting at asset 128 is asset 133: bank 2, section 05.
+  assert.deepEqual(assetAt({ d: [2, 3], o: 128 }, [1, 2]), {
+    path: `${version.prefix}00/002.anim`,
+    section: "05",
+  });
+  assert.deepEqual(assetAt({ d: [2, 3], o: 128 }, [0, 0]), { path: `${version.prefix}00/002.anim`, section: "00" });
+});
+
+test("a block refuses conditions outside its dimensions", () => {
+  assert.throws(() => assetAt({ d: [2, 3], o: 128 }, [2, 0]), /out of range/);
+  assert.throws(() => assetAt({ d: [2, 3], o: 128 }, [0]), /out of range/);
+});
+
+test("every block in the catalog stays within the 16-bit asset ids", () => {
+  for (const [name, table] of Object.entries(index as Record<string, { d: number[]; o?: number }>)) {
+    if (table.o === undefined) continue;
+    const last = table.o + table.d.reduce((a, b) => a * b, 1) - 1;
+    assert.ok(last < MISSING, name);
   }
 });

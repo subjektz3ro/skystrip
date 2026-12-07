@@ -33,6 +33,7 @@ import { fogDensity } from "./fog.ts";
 import { moonState, NEW_MOON } from "./moon.ts";
 import type { Moon } from "./moon.ts";
 import { SCENE_ART } from "./scenery.ts";
+import { addCityGlow, addFogGlow, addLight, addSkyLight } from "./light.ts";
 import type { SceneArt } from "./scenery.ts";
 
 interface ScenePlan {
@@ -77,6 +78,7 @@ interface Planning {
 function skyLayers({ art, c, moon, add }: Planning): void {
   const sunArc = c.sunVisible ? c.skyArc : 0;
   add(art.backdrop, packagedAsset(art.sky, [c.style, c.light, sunArc, ...art.skyExtra]), Z.sky);
+  addSkyLight(c, moon, art, add);
   // A new moon has no daytime disc.
   if (moon.visible && !(moon.daytime && moon.phase === NEW_MOON)) {
     add("moon", packagedAsset(art.moon, [moon.arc, moon.phase, moon.daytime ? 1 : 0]), Z.moon);
@@ -84,6 +86,7 @@ function skyLayers({ art, c, moon, add }: Planning): void {
   if (spec.clouds[c.cloud] > CLOUD_COVER.some || c.weather.thunder) {
     add("clouds", packagedAsset(art.clouds, [c.style, c.light, c.skyArc]), Z.clouds);
   }
+  addCityGlow(c, art, add);
   if (c.wisp) add("wind", packagedAsset(art.wind, [c.wisp, blowsLeft(c.weather) ? 1 : 0]), Z.wind);
 }
 
@@ -118,7 +121,7 @@ function skyEvents({ input, art, c, add }: Planning): void {
 
 /**
  * The scene's own ground and details, then what lies on them: decorations, low
- * cloud, moonlight.
+ * cloud, and the light.
  */
 function groundLayers({ art, c, moon, add }: Planning): void {
   art.ground(c, add);
@@ -144,13 +147,7 @@ function groundLayers({ art, c, moon, add }: Planning): void {
   if (art.city && cloud_frac >= LOW_CLOUD_COVER && (fog || humidity >= LOW_CLOUD_HUMIDITY)) {
     add("cloud-deck", packagedAsset(KIND.cloudDeck, [c.light]), Z.overGround);
   }
-  if (art.moonlight && moon.visible && !moon.daytime && moon.casting) {
-    const args = [c.cloud, moon.arc, moon.lightPhase];
-    // The mask follows the grass: none on rain and storm palettes, otherwise
-    // by sway and settled snow.
-    if (art.moonlitGrass) args.push(c.wetPalette ? 0 : 1 + c.foliage * 4 + c.snow);
-    add("moonlight", packagedAsset(art.moonlight, args), Z.moonlight);
-  }
+  addLight(c, moon, art, add);
 }
 
 /** Falling snow or rain, carried by the wind. */
@@ -201,7 +198,7 @@ function lifeLayers({ art, c, add }: Planning): void {
 }
 
 /** What hangs in the air over everything: haze, smoke, dust or ash, and fog. */
-function airLayers({ c, add }: Planning): void {
+function airLayers({ c, art, add }: Planning): void {
   if (c.weather.obscuration) {
     const kind = OBSCURATIONS.indexOf(c.weather.obscuration);
     if (kind < 0) throw new Error("Unknown air condition");
@@ -209,6 +206,7 @@ function airLayers({ c, add }: Planning): void {
   }
   const fog = fogDensity(c);
   if (fog > 0) add("fog", packagedAsset(KIND.fog, [c.light, nearest(spec.fogDensities, fog)]), Z.fog);
+  addFogGlow(c, art, add);
 }
 
 /** The layers that make up a scene, back to front. */

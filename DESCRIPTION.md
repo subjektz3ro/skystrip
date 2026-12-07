@@ -11,6 +11,9 @@ everything in it comes from the live weather where you are.
 - **Snow** builds up on the ground as it does outside.
 - **The sun and moon** rise and set close to their real times, and the moon
   shows its phase.
+- **Light** follows the real sun and moon: shadows turn and stretch through the
+  day, dusk fades into night, moonlight changes with the phase, and windows,
+  lamps and the campfire light the ground around them.
 - **The seasons** show in the trees, worked out from your local temperatures.
   The lake freezes over after a hard week of frost, and the Lakefront's far
   shore shimmers on hot, still afternoons.
@@ -18,7 +21,7 @@ everything in it comes from the live weather where you are.
 The time and temperature sit on the scene. Turn the wheel to watch the next 24
 hours play out hour by hour, and press Start to switch between five landscapes.
 
-Each scene is assembled live from more than 18,000 pre-rendered animation
+Each scene is assembled live from more than 23,000 pre-rendered animation
 layers, chosen for the weather, the light, the season and the time of day.
 
 ## Features
@@ -30,8 +33,8 @@ layers, chosen for the weather, the light, the season and the time of day.
 - **24-hour forecast**: turn the wheel to preview each coming hour.
 - **Written report**: double-press Start for current conditions and the rest of
   today.
-- **A guided tutorial** teaches the controls with a sample day, from sunshine
-  through rain to moonlight, while your weather loads. Replay it from Settings.
+- **A guided tutorial** teaches the controls while your weather loads. Replay it
+  from Settings.
 - **Severe weather warnings** in the United States and its territories, from the
   National Weather Service. Other countries get weather and forecast without
   warnings.

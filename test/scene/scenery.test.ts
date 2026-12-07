@@ -29,11 +29,11 @@ import {
 // satisfies the same schedule.
 const TELEVISION = {
   id: "layer-window",
-  path: "appmeta/scenes/s9db63f1587cb845d/00/06c.anim",
-  section: "16",
+  path: "appmeta/scenes/s9322dac4986d233b/00/065.anim",
+  section: "22",
   z: 7,
 };
-const BEDTIME_LAMP = { ...TELEVISION, path: "appmeta/scenes/s9db63f1587cb845d/00/004.anim", section: "39" };
+const BEDTIME_LAMP = { ...TELEVISION, path: "appmeta/scenes/s9322dac4986d233b/00/004.anim", section: "38" };
 
 test("the TV plays from 19:00 to 01:00 local time, followed by the bedtime lamp until 05:00", () => {
   const times = [

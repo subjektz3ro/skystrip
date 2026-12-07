@@ -95,7 +95,13 @@ def write_json(path: Path, data: object) -> None:
 
 
 def compact_table(table: dict[str, Any]) -> dict[str, Any]:
-    """Preserve every source asset id while storing only the bits its table needs."""
+    """Preserve every source asset id while storing only the bits its table needs.
+
+    A block (`o`, the first asset id of a run in index order) is already as small
+    as it gets: the app finds an entry by calculation.
+    """
+    if "o" in table:
+        return {"d": table["d"], "o": table["o"]}
 
     def words(encoded: str) -> list[int]:
         return [

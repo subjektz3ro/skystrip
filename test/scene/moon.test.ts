@@ -17,12 +17,16 @@ import {
   sceneWeather,
   withEnvironment,
   withWeather,
+  lightKind,
 } from "../helpers/scene.ts";
 
 const assetRef = (kind: string, args: number[]) => ref(packagedAsset(kind, args));
 
+/** Whether the scene's light comes from a moon in the sky: the moonlit night light. */
+const moonlit = (input: SceneInput) => lightKind(input).endsWith("n");
+
 /** Whether the plan for `input` has the moon or its light. */
-const moonOrLight = (input: SceneInput) => has(input, "moon") || has(input, "moonlight");
+const moonOrLight = (input: SceneInput) => has(input, "moon") || moonlit(input);
 
 // Its face.
 
@@ -48,7 +52,8 @@ test("a first-quarter moon, 7 on the 0..28 scale, picks the quarter-moon face", 
 });
 
 test("a waning gibbous moon casts the light of its own phase", () => {
-  assert.equal(ref(planned(novemberNight(WANING_GIBBOUS), "moonlight")), assetRef("m", [1, 3, 5, 1]));
+  // Arc 3, the gibbous brightness step, thin cloud, no snow, leafy.
+  assert.equal(ref(planned(novemberNight(WANING_GIBBOUS), "light")), assetRef("lhn", [3, 2, 0, 0, 0]));
 });
 
 /** The house under a first-quarter moon well above the horizon, at `latitude`. */
@@ -68,7 +73,8 @@ test("south of the equator the moon's lit side is drawn mirrored", () => {
 });
 
 test("the moon casts the same light in both hemispheres", () => {
-  assert.deepEqual(planned(quarterMoon(40), "moonlight"), planned(quarterMoon(-40), "moonlight"));
+  assert.ok(moonlit(quarterMoon(40)));
+  assert.deepEqual(planned(quarterMoon(40), "light"), planned(quarterMoon(-40), "light"));
 });
 
 // When it is up and seen.
@@ -98,15 +104,15 @@ test("south of the equator a moon below the horizon is not drawn", () => {
 
 test("cloud cover from 0.85 hides the moon and its light", () => {
   const clouded = (cloud_frac: number) => withWeather(halloweenNight(), { cloud_frac });
-  assert.ok(has(clouded(0.84), "moon") && has(clouded(0.84), "moonlight"), "0.84 still shows the moon");
+  assert.ok(has(clouded(0.84), "moon") && moonlit(clouded(0.84)), "0.84 still shows the moon");
   assert.ok(!moonOrLight(clouded(0.85)), "0.85 hides it");
   assert.ok(!moonOrLight(clouded(0.86)), "0.86 hides it");
 });
 
 test("overcast removes the moonlight", () => {
   const input = halloweenNight();
-  assert.ok(has(input, "moonlight"), "a clear night has moonlight");
-  assert.ok(!has(withWeather(input, { cloud_frac: 1 }), "moonlight"));
+  assert.ok(moonlit(input), "a clear night has moonlight");
+  assert.ok(!moonlit(withWeather(input, { cloud_frac: 1 })));
 });
 
 test("by day the moon is drawn as a pale disc", () => {
@@ -114,13 +120,13 @@ test("by day the moon is drawn as a pale disc", () => {
 });
 
 test("by day the moon casts no light", () => {
-  assert.ok(!has(withEnvironment(halloweenNight(), { solarElevation: 30 }), "moonlight"));
+  assert.ok(!moonlit(withEnvironment(halloweenNight(), { solarElevation: 30 })));
 });
 
-test("the moon lights the scene only once the sun is more than four degrees down", () => {
+test("the moon lights the scene only at night, once twilight has gone", () => {
   const sun = (solarElevation: number) => withEnvironment(halloweenNight(), { solarElevation });
-  assert.ok(has(sun(-4.1), "moonlight"), "4.1 degrees down");
-  assert.ok(!has(sun(-4), "moonlight"), "4 degrees down is still twilight");
+  assert.ok(moonlit(sun(-12)), "12 degrees down");
+  assert.ok(!moonlit(sun(-8)), "8 degrees down is still twilight, far brighter than the moon");
 });
 
 /** Whether the moon is drawn at this phase, with the sun at this height. */

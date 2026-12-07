@@ -77,6 +77,36 @@ needed to build or run the app. The BUSY Apps Catalog, BUSY's app store, builds
 the app with a plain `busy-cli build`, so the generated banks and lookup tables
 are committed.
 
+## Light
+
+Every scene is lit by physics, in transparent light layers rendered ahead of
+time like the rest of the art. The tool that renders them, the lighting pack, is
+not part of this repository either. Today's art is the exposure: by day it shows
+a level surface in the open under the sun and sky, and at night a half-moon
+night. What differs from that is computed.
+
+- **The sun, the sky or the moon** gives one light layer. By day the light comes
+  from where the sun is drawn: shadows fall toward the viewer and stretch as the
+  sun gets low, faces turned to the viewer are in shade, and roofs, treetops and
+  backlit leaves catch the light. Under overcast only the sky's light is left,
+  which darkens what stands under and beside things. Twilight softens what faces
+  the viewer. At night the moon's brightness follows the lunar phase law, so a
+  full moon brightens the scene and casts shadows, and a moonless night is
+  darker than today's art.
+- **The scene's own lamps, fire and windows** give a second layer, from 4
+  degrees below the horizon. Their light falls off with the square of distance,
+  stops at whatever stands in the way, and shows only against the light already
+  there. Rain wets the ground and the lake's open water reflects each light
+  toward the viewer; a frozen lake reflects nothing.
+- **In fog** the lights glow, in a layer above the fog. Over Skyline and
+  Lakefront, an overcast night's cloud base is lit from below by the city.
+- Light layers sit at `Z.light`, above the scenery and below rain, snow and fog.
+  They leave the scene's lights, the stars and the moon as they are.
+- Each light kind is a **block**: its variants fill consecutive sections in
+  index order, so `scene/catalog.ts` finds one by calculation
+  (`{"d": dims, "o": first}`) and the block adds no lookup table to the script.
+  The old moonlight layers are gone.
+
 ## One display request at a time
 
 Every draw is an HTTP request to the bar's own web server. `DisplayChannel`

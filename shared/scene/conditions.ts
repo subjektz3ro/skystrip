@@ -60,7 +60,7 @@ const HEAT_SUN_ABOVE = 20;
 /** ... in wind below this, in km/h. */
 const HEAT_WIND_BELOW = 25;
 // The three looks the foliage artwork has; spring is drawn as summer.
-const WINTER = 0;
+export const WINTER = 0;
 const SUMMER = 1;
 export const AUTUMN = 2;
 

@@ -68,3 +68,7 @@ def test_shared_rows_keep_their_selection_order_and_width() -> None:
     assert table["w"] == 1
     assert unpack(table["q"], 1, 3) == [1, 0, 1]
     assert [unpack(row, table["b"], 2) for row in table["r"]] == [[100, 127], [101, 0]]
+
+
+def test_block_tables_pass_through_unchanged() -> None:
+    assert compact_table({"d": [7, 8], "o": 18944}) == {"d": [7, 8], "o": 18944}

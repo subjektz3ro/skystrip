@@ -167,7 +167,7 @@ class SkylineRoads(TypedDict):
 
 
 class LookupTable(TypedDict, total=False):
-    """One table of `shared/data/catalog-index.json`; it has either "v" or "r"."""
+    """One table of `shared/data/catalog-index.json`: "v", "r", or a block's "o"."""
 
     d: list[int]
     b: int
@@ -176,6 +176,7 @@ class LookupTable(TypedDict, total=False):
     q: str
     r: list[str]
     v: str
+    o: int
 
 
 class Summary(TypedDict):
@@ -513,7 +514,12 @@ def check_lookup_tables(index: dict[str, LookupTable], prefix: str, sections: se
         try:
             width = table.get("b", 16)
             count = math.prod(table["d"])
-            if "q" in table:
+            if "o" in table:
+                if not isinstance(table["o"], int) or table["o"] < 0:
+                    raise ValueError("Invalid block offset")
+                width = 16
+                rows = [list(range(table["o"], table["o"] + count))]
+            elif "q" in table:
                 size = table["s"]
                 if size <= 0 or count % size:
                     raise ValueError("Invalid row size")

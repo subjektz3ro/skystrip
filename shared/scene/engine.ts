@@ -45,6 +45,16 @@ const EFFECT_SECONDS = 2;
 
 type SceneElement = Extract<Element, { type: "animation" | "xpmbitmap" }>;
 
+/**
+ * Layers that play in step: the fireworks and the light they throw on the scene,
+ * the TV and its light. When one starts again, the others start with it, or the
+ * light falls out of step with what makes it.
+ */
+const IN_STEP: readonly (readonly string[])[] = [
+  ["layer-fireworks", "layer-fireworks-glow"],
+  ["layer-window", "layer-lamplight"],
+];
+
 /** An element with its wire form, serialized once and reused as its identity. */
 interface Layer {
   element: SceneElement;
@@ -351,18 +361,33 @@ export class SceneEngine {
     // batch by z. Create unconfirmed or expired widgets invisibly first;
     // only an accepted draw proves they exist at their assigned depth.
     let staging = false;
-    const changed = wanted
-      .map((item) => {
-        const last = this.ack.get(item.element.id);
-        if (last && now - last.at < LEASE_MS) return item;
-        staging = true;
-        this.ready = false;
-        return layer({ ...item.element, opacity: 0 });
-      })
-      .filter((item) => {
-        const last = this.ack.get(item.element.id);
-        return !last || last.json !== item.json || now - last.at >= RENEW_MS;
-      });
+    const shown = wanted.map((item) => {
+      const last = this.ack.get(item.element.id);
+      if (last && now - last.at < LEASE_MS) return item;
+      staging = true;
+      this.ready = false;
+      return layer({ ...item.element, opacity: 0 });
+    });
+    const changed = shown.filter((item) => {
+      const last = this.ack.get(item.element.id);
+      return !last || last.json !== item.json || now - last.at >= RENEW_MS;
+    });
+    // Re-sending a running animation restarts it unless the firmware is
+    // told to finish the current loop first. A changed or expired one must
+    // switch at once. (The firmware holds one pending section, not a queue.)
+    const renews = (item: Layer) => {
+      const last = this.ack.get(item.element.id);
+      return item.element.type === "animation" && last?.json === item.json && now - last.at < LEASE_MS;
+    };
+    const together = new Set<string>();
+    for (const group of IN_STEP) {
+      if (!changed.some((item) => group.includes(item.element.id) && !renews(item))) continue;
+      for (const item of shown) {
+        if (!group.includes(item.element.id)) continue;
+        together.add(item.element.id);
+        if (!changed.includes(item)) changed.push(item);
+      }
+    }
     if (!changed.length && !removed.length) {
       this.settle();
       return;
@@ -370,11 +395,7 @@ export class SceneEngine {
 
     const parts = removed.map((element) => JSON.stringify(retirement(element)));
     for (const item of changed) {
-      const last = this.ack.get(item.element.id);
-      // Re-sending a running animation restarts it unless the firmware is
-      // told to finish the current loop first. A changed or expired one must
-      // switch at once. (The firmware holds one pending section, not a queue.)
-      const renewal = item.element.type === "animation" && last?.json === item.json && now - last.at < LEASE_MS;
+      const renewal = renews(item) && !together.has(item.element.id);
       // The flag is spliced into the cached JSON text rather than re-serialising the element.
       parts.push(renewal ? item.json.slice(0, -1) + ',"await_previous_end":true}' : item.json);
     }

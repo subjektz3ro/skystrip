@@ -28,9 +28,6 @@ export const KIND = {
   campfire: "fire",
   bunny: "bunny",
   skyline: "city",
-  houseMoonlight: "m",
-  forestMoonlight: "fm",
-  skylineMoonlight: "cm",
   snowfall: "s",
   rain: "a",
   fireflies: "v",
@@ -75,8 +72,10 @@ export const Z = {
   groundProp: 7,
   road: 7,
   windows: 7,
+  /** Sun, sky or moon light, then the scene's own lamps (`light.ts`): over the scenery,
+   * under what moves across it (traffic, the bunny, glitter), whose light it leaves out. */
+  light: 7,
   traffic: 8,
-  moonlight: 8,
   /** In front of the ground: lake spray, low cloud, and effects that light the water. */
   overGround: 8,
   precipitation: 9,
