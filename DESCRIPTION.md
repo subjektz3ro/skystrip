@@ -18,9 +18,6 @@ everything in it comes from the live weather where you are.
   The lake freezes over after a hard week of frost, and the Lakefront's far
   shore shimmers on hot, still afternoons.
 
-The time and temperature sit on the scene. Turn the wheel to watch the next 24
-hours play out hour by hour, and press Start to switch between five landscapes.
-
 Each scene is assembled live from more than 23,000 pre-rendered animation
 layers, chosen for the weather, the light, the season and the time of day.
 
@@ -35,9 +32,11 @@ layers, chosen for the weather, the light, the season and the time of day.
   today.
 - **A guided tutorial** teaches the controls while your weather loads. Replay it
   from Settings.
-- **Severe weather warnings** in the United States and its territories, from the
-  National Weather Service. Other countries get weather and forecast without
-  warnings.
+- **Severe weather warnings** for your saved place in the United States and its
+  territories, from the National Weather Service. While a Severe or Extreme
+  warning is in force, the bar's LED lights up red on any SkyStrip screen, even
+  after you acknowledge the warning card. Other countries get weather and
+  forecast without warnings.
 - **Weather effects**: waves breaking on the lakefront, low cloud over the
   towers, sun and moon glitter on the lake, and snow that glistens now and then.
 - **Details**: chimney smoke in the cold, a campfire that rain puts out,

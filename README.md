@@ -36,7 +36,9 @@ autumn wind and winter snow.
 - A 24-hour forecast on the wheel: each detent previews the next hour.
 - A written report of current conditions and the rest of today.
 - Severe weather warnings in the United States and its territories (see
-  [Coverage](#coverage)).
+  [Coverage](#coverage)). While a Severe or Extreme warning is in force for your
+  saved place, the bar's LED lights up red on any SkyStrip screen, even after
+  you acknowledge the warning card.
 - Sun and moon positions for your coordinates, with lunar phases, the daytime
   moon and eclipses.
 - Weather effects: lightning, wind-driven rain and snow, lake spray, low cloud,
