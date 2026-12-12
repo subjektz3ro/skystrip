@@ -87,3 +87,17 @@ test("with the bar's own services, quitting clears the app's own drawing and not
   assert.ok(clears[0].url.endsWith("application_name=" + encodeURIComponent(APP_ID)), clears[0].url);
   assert.equal(device.released(), 1, "and the input listener is released");
 });
+
+test("with the bar's own services, a failed weather poll asks the bar's own Wi-Fi status", async (t) => {
+  const device = bar(t);
+  const asked: string[] = [];
+  // The weather model is down too, and the bar's status answers without a state.
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    asked.push(String(url));
+    return new Response("{}", { status: String(url).startsWith(`http://${BAR}/`) ? 200 : 503 });
+  });
+  startApp();
+  await settle();
+  await device.advance(2000);
+  assert.ok(asked.includes(`http://${BAR}/api/wifi/status`), asked.join(" | "));
+});

@@ -15,7 +15,9 @@ import type { SceneName } from "../../shared/model/scene.ts";
 import { deferred } from "../helpers/app.ts";
 import type { Draw, Drawn } from "../helpers/app.ts";
 import { fakeClock } from "../helpers/clock.ts";
-import { inputFor, planned, ref, sceneInput } from "../helpers/scene.ts";
+import { has, inputFor, planned, ref, sceneInput, withEnvironment } from "../helpers/scene.ts";
+import { packagedAsset } from "../../shared/scene/catalog.ts";
+import { Z } from "../../shared/scene/layers.ts";
 
 /** The corner clock shows the time, then from this far into each cycle the temperature. */
 const TEMPERATURE_FROM_MS = 5600;
@@ -189,9 +191,11 @@ test("a scene uncovered after its leases have run out is sent again in full", as
   await h.show(sceneInput());
   h.engine.pause(true);
   await h.advance(LEASE_MS + 10_000);
+  const from = h.draws.length;
   h.engine.pause(false);
   await h.advance();
-  const again = animations(h.draws.at(-1)!);
+  // The first draw after the cover creates every animation again.
+  const again = animations(h.draws[from]);
   assert.equal(again.length, animations(h.draws[0]).length);
   assert.ok(
     again.every((element) => !element.await_previous_end),
@@ -357,7 +361,8 @@ async function tour(h: Harness, check: (stop: (typeof TOUR)[number], shown: Map<
   for (const stop of TOUR) {
     h.engine.request(sceneInput({ scene: stop.scene }));
     await h.advance();
-    check(stop, h.onBar());
+    // By layer, whatever name the element carries on the bar.
+    check(stop, new Map([...h.onBar()].map(([id, element]) => [layerOf(id), element])));
   }
 }
 
@@ -389,11 +394,71 @@ test("a layer whose section changes within its bank is sent again under the same
   assert.ok(ids(h.draws.at(-1)!).includes("layer-moon"));
 });
 
-/** Whether this draw starts the layer again from its first frame. */
-const restarts = (draw: Draw, id: string) =>
-  draw.elements.some(
-    (element) => element.id === id && element.display_until !== "1" && element.await_previous_end !== true,
+/** A layer's name on the bar without the number the engine adds when it creates the layer anew. */
+const layerOf = (id: string) => id.replace(/~\d+$/, "");
+const visible = (element: Drawn) => element.display_until !== "1" && element.opacity !== 0;
+
+/**
+ * Asserts that, from draw `from` on, the named layers started again together:
+ * one draw creates each of them afresh under a name new to the bar, out of
+ * sight, while the ones they replace play on; a later draw shows them all, and
+ * only then retires the ones they replace. The bar plays each animation on its
+ * own timer, so only animations created in the same draw start in step. After
+ * every draw each layer is on the bar, visible, exactly once.
+ */
+function startedTogether(h: ReturnType<typeof harness>, from: number, names: string[]): void {
+  const before = new Set(h.draws.slice(0, from).flatMap((draw) => draw.elements.map((element) => element.id)));
+  const created = h.draws.findIndex(
+    (draw, index) =>
+      index >= from &&
+      names.every((name) => draw.elements.some((element) => layerOf(element.id) === name && !before.has(element.id))),
   );
+  assert.ok(created >= 0, `one draw creates ${names.join(" and ")} afresh`);
+  const fresh = h.draws[created].elements.filter((element) => names.includes(layerOf(element.id)));
+  for (const element of fresh) {
+    assert.equal(element.opacity, 0, `${element.id} is created out of sight`);
+    assert.ok(!before.has(element.id), `${element.id} is new to the bar`);
+  }
+  // The firmware applies a draw element by element, so the pair is sent side by side.
+  const at = fresh.map((element) => h.draws[created].elements.indexOf(element)).sort((a, b) => a - b);
+  assert.equal(at.at(-1)! - at[0], fresh.length - 1, `${names.join(" and ")} are created side by side`);
+  const shown = h.draws.findIndex(
+    (draw, index) =>
+      index > created &&
+      fresh.every((element) => draw.elements.some((other) => other.id === element.id && visible(other))),
+  );
+  assert.ok(shown > created, "a later draw shows them all");
+  // Shown as they play, not started again one by one, which could part them by a frame.
+  for (const element of h.draws[shown].elements.filter((other) => fresh.some((f) => f.id === other.id))) {
+    assert.equal(element.await_previous_end, true, `${element.id} is shown without starting again`);
+  }
+  const order = h.draws[shown].elements;
+  const lastShown = Math.max(...fresh.map((element) => order.findIndex((other) => other.id === element.id)));
+  order.forEach((element, index) => {
+    if (element.display_until === "1" && names.includes(layerOf(element.id))) {
+      assert.ok(index > lastShown, `${element.id} is retired only after its replacement is shown`);
+    }
+  });
+  // A layer already showing never leaves the display, nor shows twice; one that
+  // first appears with the pair shows from the draw that shows the pair.
+  const onBar = new Map<string, Drawn>();
+  const showingNow = (name: string) =>
+    [...onBar.values()].filter((element) => layerOf(element.id) === name && visible(element)).length;
+  let earlier = new Set<string>();
+  h.draws.forEach((draw, index) => {
+    for (const element of draw.elements) {
+      if (element.display_until === "1") onBar.delete(element.id);
+      else onBar.set(element.id, element);
+    }
+    if (index === from - 1) earlier = new Set(names.filter((name) => showingNow(name) === 1));
+    if (index < from) return;
+    for (const name of names) {
+      const count = showingNow(name);
+      if (earlier.has(name) || index >= shown) assert.equal(count, 1, `after draw ${index}, ${name} shows once`);
+      else assert.ok(count <= 1, `after draw ${index}, ${name} shows at most once`);
+    }
+  });
+}
 
 test("a change of scene during fireworks starts the bursts again with the light they throw", async (t) => {
   const h = harness(t);
@@ -401,25 +466,74 @@ test("a change of scene during fireworks starts the bursts again with the light 
   await h.advance(3000);
   const from = h.draws.length;
   h.engine.request(inputFor("FIREWORKS", "grove"));
-  await h.advance(1000);
-  const draws = h.draws.slice(from).filter((draw) => restarts(draw, "layer-fireworks-glow"));
-  assert.ok(draws.length, "the light on the scene changes with the scene");
-  for (const draw of draws) assert.ok(restarts(draw, "layer-fireworks"), "the bursts start again with their light");
+  await h.advance(3000);
+  startedTogether(h, from, ["layer-fireworks", "layer-fireworks-glow"]);
 });
 
-test("a change in the light the TV throws starts the TV again with it", async (t) => {
+test("fireworks that start with the scene start with the light they throw", async (t) => {
   const h = harness(t);
-  const evening = (sun: number) => inputFor("MOONLIT", "house", { hour: 20, sun });
-  assert.equal(ref(planned(evening(-6), "window")), ref(planned(evening(-8), "window")), "the TV plays on");
+  await h.show(inputFor("MOONLIT", "house"));
+  await h.advance(3000);
+  const from = h.draws.length;
+  h.engine.request(inputFor("FIREWORKS", "house"));
+  await h.advance(3000);
+  startedTogether(h, from, ["layer-fireworks", "layer-fireworks-glow"]);
+});
+
+test("a change in the campfire's light starts the fire again with it", async (t) => {
+  const h = harness(t);
+  const evening = (sun: number) => inputFor("MOONLIT", "forest", { hour: 20, sun });
+  assert.equal(ref(planned(evening(-6), "campfire")), ref(planned(evening(-8), "campfire")), "the fire burns on");
   assert.notEqual(ref(planned(evening(-6), "lamplight")), ref(planned(evening(-8), "lamplight")), "its light changes");
   await h.show(evening(-6));
   await h.advance(3000);
   const from = h.draws.length;
   h.engine.request(evening(-8));
-  await h.advance(1000);
-  const draws = h.draws.slice(from).filter((draw) => restarts(draw, "layer-lamplight"));
-  assert.ok(draws.length, "the light changes as the sky darkens");
-  for (const draw of draws) assert.ok(restarts(draw, "layer-window"), "the TV starts again with its light");
+  await h.advance(3000);
+  startedTogether(h, from, ["layer-campfire", "layer-lamplight"]);
+});
+
+test("when the campfire's light first shows, the fire starts again with it", async (t) => {
+  const h = harness(t);
+  const evening = (sun: number) => inputFor("MOONLIT", "forest", { hour: 20, sun });
+  assert.ok(has(evening(-2), "campfire") && !has(evening(-2), "lamplight"), "the fire is lit before its light shows");
+  await h.show(evening(-2));
+  await h.advance(3000);
+  const from = h.draws.length;
+  h.engine.request(evening(-4));
+  await h.advance(3000);
+  startedTogether(h, from, ["layer-campfire", "layer-lamplight"]);
+});
+
+test("a change in the rain starts its lit drops again with it", async (t) => {
+  const h = harness(t);
+  const night = (tier: number) =>
+    sceneInput({ scene: "house", weather: { rain: true, rain_tier: tier, cloud_frac: 1, humidity: 95 } });
+  assert.notEqual(ref(planned(night(1), "rain")), ref(planned(night(2), "rain")), "heavier rain");
+  await h.show(night(1));
+  await h.advance(3000);
+  const from = h.draws.length;
+  h.engine.request(night(2));
+  await h.advance(3000);
+  startedTogether(h, from, ["layer-rain", "layer-lit-precipitation"]);
+});
+
+test("a pair started together plays on under its new names", async (t) => {
+  const h = harness(t);
+  const evening = (sun: number) => inputFor("MOONLIT", "forest", { hour: 20, sun });
+  await h.show(evening(-6));
+  await h.advance(3000);
+  h.engine.request(evening(-8));
+  await h.advance(3000);
+  const from = h.draws.length;
+  await h.advance(5 * 60_000);
+  const later = h.draws.slice(from).flatMap((draw) => draw.elements);
+  const pair = later.filter((element) => ["layer-campfire", "layer-lamplight"].includes(layerOf(element.id)));
+  assert.ok(pair.length, "the pair is renewed");
+  for (const element of pair) {
+    assert.notEqual(element.display_until, "1", `${element.id} stays`);
+    assert.equal(element.await_previous_end, true, `${element.id} is renewed without restarting`);
+  }
 });
 
 test("a scene that cannot be prepared is reported as an error", async (t) => {
@@ -751,6 +865,32 @@ test("with the shortest gaps, a severe storm strikes ten times in thirty seconds
   await h.show(storm("house", true));
   await h.advance(30_000);
   assert.equal(h.timesShown("layer-lightning"), 10, "every 3 s: the 2.5 s gap rounds up to the next one-second tick");
+});
+
+test("a strike at night lights the scene, starting in the same draw as the strike", async (t) => {
+  const h = await struck(t);
+  const draw = h.draws.findLast((candidate) => ids(candidate).includes("layer-lightning"))!;
+  assert.ok(ids(draw).includes("layer-lightning-light"), "its light starts with it");
+  const light = h.last("layer-lightning-light");
+  assert.equal(light.loop, false);
+  // The first strike variant is a bright one; the House has no snow and the storm wets it.
+  assert.equal(assetKey(light), ref(packagedAsset("lhb", [0, 1, 0])));
+  assert.ok(light.z_index! > Z.lamplight && light.z_index! < Z.traffic, "over the lamps, under the traffic");
+});
+
+test("a daytime strike leaves the scene's light alone", async (t) => {
+  const h = harness(t, () => 0);
+  await h.show(withEnvironment(storm(), { solarElevation: 30 }));
+  await h.advance(TICK_MS);
+  assert.ok(h.last("layer-lightning"));
+  assert.equal(h.lastSent("layer-lightning-light"), undefined);
+});
+
+test("a strike's light is taken down with the strike", async (t) => {
+  const h = await struck(t);
+  await h.advance(2 * TICK_MS);
+  const queued = h.engine.retirements().map((element) => element.id);
+  assert.ok(queued.includes("layer-lightning") && queued.includes("layer-lightning-light"), queued.join());
 });
 
 test("over the lake a strike is drawn in front of the water", async (t) => {

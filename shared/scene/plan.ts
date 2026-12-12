@@ -33,7 +33,15 @@ import { fogDensity } from "./fog.ts";
 import { moonState, NEW_MOON } from "./moon.ts";
 import type { Moon } from "./moon.ts";
 import { SCENE_ART } from "./scenery.ts";
-import { addCityGlow, addFogGlow, addLight, addSkyLight } from "./light.ts";
+import {
+  RAIN_PATTERNS,
+  addCityGlow,
+  addFogGlow,
+  addLight,
+  addLitPrecipitation,
+  addSkyLight,
+  addSunRays,
+} from "./light.ts";
 import type { SceneArt } from "./scenery.ts";
 
 interface ScenePlan {
@@ -111,7 +119,9 @@ function skyEvents({ input, art, c, add }: Planning): void {
     if (art.overWater) add("fireworks-water", packagedAsset(KIND.fireworks, [1]), Z.overGround);
     else add("fireworks", packagedAsset(KIND.fireworks, [0]), Z.fireworks);
     // Each burst's colour falls on what faces the sky, in step with the show.
-    if (art.glow !== undefined) add("fireworks-glow", packagedAsset(KIND.glow, [art.glow]), Z.overGround);
+    if (art.glow !== undefined) {
+      add("fireworks-glow", packagedAsset(KIND.glow, [art.glow, c.snow > 0 ? 1 : 0]), Z.overGround);
+    }
   }
   // Over a city, on some nights, a flight crosses on its way in.
   if (art.city && clear && c.elevation < DARK_BELOW && onSeed(c.rawSeed, 3) === 0) {
@@ -151,7 +161,7 @@ function groundLayers({ art, c, moon, add }: Planning): void {
 }
 
 /** Falling snow or rain, carried by the wind. */
-function precipitation({ c, add }: Planning): void {
+function precipitation({ art, c, add }: Planning): void {
   const { weather } = c;
   const strong = weather.wind_kmh >= WIND.strong;
   if (weather.snow) {
@@ -159,11 +169,13 @@ function precipitation({ c, add }: Planning): void {
     const force = weather.wind_kmh >= BLIZZARD_KMH ? 2 : strong ? 1 : 0;
     const drive = force ? force * 2 - (blowsLeft(weather) ? 0 : 1) : 0;
     add("snow", packagedAsset(KIND.snowfall, [c.seed, drive]), Z.precipitation);
+    addLitPrecipitation(c, art, RAIN_PATTERNS + c.seed * 5 + drive, add);
   } else if (weather.rain || weather.thunder) {
     const tier = Math.max(weather.thunder ? 1 : 0, Math.min(2, Math.max(0, Math.round(weather.rain_tier))));
     // Driven rain slants the way the wind carries it: 1 to the right, 2 to the left.
     const driven = strong ? (blowsLeft(weather) ? 2 : 1) : 0;
     add("rain", packagedAsset(KIND.rain, [c.style, c.light, tier, driven]), Z.precipitation);
+    addLitPrecipitation(c, art, tier * 3 + driven, add);
   }
 }
 
@@ -207,6 +219,7 @@ function airLayers({ c, art, add }: Planning): void {
   const fog = fogDensity(c);
   if (fog > 0) add("fog", packagedAsset(KIND.fog, [c.light, nearest(spec.fogDensities, fog)]), Z.fog);
   addFogGlow(c, art, add);
+  addSunRays(c, art, add);
 }
 
 /** The layers that make up a scene, back to front. */

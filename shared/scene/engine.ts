@@ -10,7 +10,7 @@ import { drawBody, LEASE_MS, LEASE_SECONDS, RENEW_MS, retirement } from "../disp
 import type { DisplayChannel, Element } from "../display/channel.ts";
 import { packagedAsset } from "./catalog.ts";
 import type { Asset } from "./catalog.ts";
-import { LIGHTNING, METEOR, OWL } from "./effects.ts";
+import { EFFECT_LIGHT, LIGHTNING, METEOR, OWL } from "./effects.ts";
 import type { SceneEffect } from "./effects.ts";
 import { planScene } from "./plan.ts";
 import { clockElement } from "./clock.ts";
@@ -47,13 +47,26 @@ type SceneElement = Extract<Element, { type: "animation" | "xpmbitmap" }>;
 
 /**
  * Layers that play in step: the fireworks and the light they throw on the scene,
- * the TV and its light. When one starts again, the others start with it, or the
- * light falls out of step with what makes it.
+ * the campfire and its light, the rain or snow and its lit drops, a lightning
+ * strike and its light. When one starts again, the others start with it, or the
+ * light falls out of step with what makes it. (The TV plays inside its light.)
+ *
+ * The bar plays each animation on its own timer, which a resent animation keeps,
+ * so a scene's pair starts again in step only when both are created in the same
+ * draw. They are created anew under new names, out of sight, while the pair they
+ * replace plays on; the draw that shows them retires the old pair.
  */
 const IN_STEP: readonly (readonly string[])[] = [
   ["layer-fireworks", "layer-fireworks-glow"],
-  ["layer-window", "layer-lamplight"],
+  ["layer-campfire", "layer-lamplight"],
+  ["layer-rain", "layer-lit-precipitation"],
+  ["layer-snow", "layer-lit-precipitation"],
+  ["layer-lightning", EFFECT_LIGHT.id],
+  ["layer-lightning-water", EFFECT_LIGHT.id],
 ];
+
+/** A layer's planned id, without the number it carries once created anew. */
+const layerOf = (id: string) => id.replace(/~\d+$/, "");
 
 /** An element with its wire form, serialized once and reused as its identity. */
 interface Layer {
@@ -105,6 +118,10 @@ export class SceneEngine {
   private removal = new Map<string, Element>();
   /** The retirements last handed to the painter, awaiting its confirmation. */
   private handoff: Element[] = [];
+  /** How many times each layer has been created anew under a new name. */
+  private renamed = new Map<string, number>();
+  /** By layer: the element that plays on until its replacement, created anew, is shown. */
+  private outgoing = new Map<string, Layer>();
 
   private flight: Promise<void> | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -112,8 +129,8 @@ export class SceneEngine {
   private meteorDue: number;
   private owlDue: number;
   private lightningDue = 0;
-  /** The one-off effect now playing, if any. */
-  private effect: { eligible: SceneEffect["eligible"]; layer: Layer; until: number } | null = null;
+  /** The one-off effect now playing, if any: its layer, then the light it throws. */
+  private effect: { eligible: SceneEffect["eligible"]; layers: Layer[]; until: number } | null = null;
 
   constructor(
     application: string,
@@ -140,9 +157,10 @@ export class SceneEngine {
       this.input = prebuilt ? null : input;
       this.version++;
       this.settled = false;
-      this.layers = layers.map((planned) =>
-        layer({
-          id: planned.id,
+      const next = layers.map((planned) => {
+        const renamed = this.renamed.get(planned.id);
+        return layer({
+          id: renamed ? `${planned.id}~${renamed}` : planned.id,
           type: "animation",
           path: planned.path,
           section: planned.section,
@@ -151,8 +169,9 @@ export class SceneEngine {
           z_index: planned.z,
           loop: true,
           timeout: LEASE_SECONDS,
-        }),
-      );
+        });
+      });
+      this.layers = this.startTogether(this.layers, next);
       if (this.effect && (!this.input || !this.effect.eligible(this.input))) this.endEffect();
       this.cancelTimer();
       this.notify();
@@ -163,11 +182,54 @@ export class SceneEngine {
     }
   }
 
+  /**
+   * Gives every layer of a pair that must start again a new name, so the bar
+   * creates them together: when one of them appears or changes while another is
+   * already on the bar, which would keep its own timer if sent again. What is
+   * on the bar meanwhile plays on until they are shown.
+   */
+  private startTogether(before: Layer[], next: Layer[]): Layer[] {
+    const was = new Map(before.map((item) => [layerOf(item.element.id), item]));
+    const restart = new Set<string>();
+    for (const group of IN_STEP) {
+      const members = next.filter((item) => group.includes(layerOf(item.element.id)));
+      if (members.length < 2) continue;
+      const changed = members.some((item) => was.get(layerOf(item.element.id))?.json !== item.json);
+      const onBar = members.some((item) => this.known.has(item.element.id));
+      if (changed && onBar) {
+        for (const item of members) restart.add(layerOf(item.element.id));
+      }
+    }
+    return next.map((item) => {
+      const id = layerOf(item.element.id);
+      if (!restart.has(id)) return item;
+      const old = was.get(id);
+      // Keep what shows now: the previous element if the bar took it, else any still playing on.
+      if (old && this.ack.get(old.element.id)?.json === old.json) this.outgoing.set(id, old);
+      const count = (this.renamed.get(id) ?? 0) + 1;
+      this.renamed.set(id, count);
+      return layer({ ...item.element, id: `${id}~${count}` });
+    });
+  }
+
+  /** The elements playing on until the pair that replaces them is on the bar. */
+  private playingOn(): Layer[] {
+    const kept: Layer[] = [];
+    for (const [id, old] of this.outgoing) {
+      const replacement = this.layers.find((item) => layerOf(item.element.id) === id);
+      if (replacement && replacement.element.id !== old.element.id && !this.ack.has(replacement.element.id)) {
+        kept.push(old);
+      }
+    }
+    return kept;
+  }
+
   /** Stops showing a scene; its layers are retired with the next draw. */
   invalidate(): void {
     this.version++;
     this.input = null;
     this.layers = [];
+    this.outgoing.clear();
     this.ready = false;
     this.settled = false;
     this.cancelTimer();
@@ -225,20 +287,14 @@ export class SceneEngine {
     if (!this.input || this.paused || this.stopped || this.effect || !spec.eligible(this.input)) return false;
     const { id, variants, z } = spec.stage(this.input);
     const seconds = spec.seconds ?? EFFECT_SECONDS;
-    const element: Element = {
-      id,
-      type: "animation",
-      x: 0,
-      y: 0,
-      z_index: z,
-      ...packagedAsset(spec.kind, [variants[Math.floor(this.random() * variants.length)]]),
-      loop: false,
-      timeout: seconds,
-      opacity: spec.opacity,
-    };
-    // A retirement still queued for this id belongs to the previous play.
-    this.removal.delete(id);
-    this.effect = { eligible: spec.eligible, layer: layer(element), until: Date.now() + seconds * 1000 };
+    const variant = variants[Math.floor(this.random() * variants.length)];
+    const once = { type: "animation", x: 0, y: 0, loop: false, timeout: seconds } as const;
+    const layers = [layer({ id, ...once, z_index: z, ...packagedAsset(spec.kind, [variant]), opacity: spec.opacity })];
+    const light = spec.light?.(this.input, variant);
+    if (light) layers.push(layer({ id: EFFECT_LIGHT.id, ...once, z_index: EFFECT_LIGHT.z, ...light.asset }));
+    // A retirement still queued for these ids belongs to the previous play.
+    for (const item of layers) this.removal.delete(item.element.id);
+    this.effect = { eligible: spec.eligible, layers, until: Date.now() + seconds * 1000 };
     this.cancelTimer();
     this.schedule();
     return true;
@@ -284,11 +340,12 @@ export class SceneEngine {
 
   private endEffect(): void {
     if (!this.effect) return;
-    const element = this.effect.layer.element;
-    this.removal.set(element.id, element);
-    // Its lease has run out on the bar, so the same effect drawn again is new
-    // to it: forgetting the acknowledgement lets an identical replay be sent.
-    this.ack.delete(element.id);
+    for (const { element } of this.effect.layers) {
+      this.removal.set(element.id, element);
+      // Its lease has run out on the bar, so the same effect drawn again is new
+      // to it: forgetting the acknowledgement lets an identical replay be sent.
+      this.ack.delete(element.id);
+    }
     this.effect = null;
   }
 
@@ -330,8 +387,7 @@ export class SceneEngine {
 
   /** Whether the playing effect has yet to be accepted by the bar. */
   private effectDue(): boolean {
-    const layer = this.effect?.layer;
-    return !!layer && this.ack.get(layer.element.id)?.json !== layer.json;
+    return !!this.effect?.layers.some((item) => this.ack.get(item.element.id)?.json !== item.json);
   }
 
   /** Marks the requested scene as the one on the bar. */
@@ -352,7 +408,9 @@ export class SceneEngine {
     if (this.input) {
       wanted.push(layer(clockElement(this.input, now, this.showTemp(now))));
     }
-    if (this.effect) wanted.push(this.effect.layer);
+    if (this.effect) wanted.push(...this.effect.layers);
+    const playingOn = this.playingOn();
+    wanted.push(...playingOn);
     const ids = wanted.map((item) => item.element.id);
     // Retire from everything that may be on the bar, not only what was last
     // acknowledged: a draw whose reply was lost may still have landed.
@@ -380,10 +438,12 @@ export class SceneEngine {
       return item.element.type === "animation" && last?.json === item.json && now - last.at < LEASE_MS;
     };
     const together = new Set<string>();
+    const inGroup = (group: readonly string[], item: Layer) =>
+      group.includes(layerOf(item.element.id)) && !playingOn.some((old) => old.element.id === item.element.id);
     for (const group of IN_STEP) {
-      if (!changed.some((item) => group.includes(item.element.id) && !renews(item))) continue;
+      if (!changed.some((item) => inGroup(group, item) && !renews(item))) continue;
       for (const item of shown) {
-        if (!group.includes(item.element.id)) continue;
+        if (!inGroup(group, item)) continue;
         together.add(item.element.id);
         if (!changed.includes(item)) changed.push(item);
       }
@@ -393,12 +453,36 @@ export class SceneEngine {
       return;
     }
 
-    const parts = removed.map((element) => JSON.stringify(retirement(element)));
+    // The firmware applies a draw element by element, and each new animation
+    // starts its own timer as it is applied: the layers of a pair go side by side.
+    const sent: Layer[] = [];
     for (const item of changed) {
-      const renewal = renews(item) && !together.has(item.element.id);
+      if (sent.includes(item)) continue;
+      sent.push(item);
+      for (const group of IN_STEP) {
+        if (!inGroup(group, item)) continue;
+        for (const other of changed) if (inGroup(group, other) && !sent.includes(other)) sent.push(other);
+      }
+    }
+    // A pair created out of sight is shown as it plays: starting each again in
+    // turn could part them by a frame.
+    const reveals = (item: Layer) =>
+      item.element.type === "animation" &&
+      item.element.loop === true &&
+      IN_STEP.some((group) => inGroup(group, item)) &&
+      this.ack.get(item.element.id)?.json === layer({ ...item.element, opacity: 0 }).json;
+
+    // An element whose replacement this draw shows is retired after it, so the
+    // layer never leaves the display; other retirements go first.
+    const showing = new Set(wanted.map((item) => layerOf(item.element.id)));
+    const replaced = (element: Element) => showing.has(layerOf(element.id));
+    const parts = removed.filter((element) => !replaced(element)).map((element) => JSON.stringify(retirement(element)));
+    for (const item of sent) {
+      const renewal = (renews(item) && !together.has(item.element.id)) || reveals(item);
       // The flag is spliced into the cached JSON text rather than re-serialising the element.
       parts.push(renewal ? item.json.slice(0, -1) + ',"await_previous_end":true}' : item.json);
     }
+    for (const element of removed.filter(replaced)) parts.push(JSON.stringify(retirement(element)));
     for (const item of changed) {
       this.known.set(item.element.id, item.element);
       // If this draw fails it may still have replaced what the bar had, so
@@ -413,6 +497,7 @@ export class SceneEngine {
       this.known.delete(element.id);
       this.ack.delete(element.id);
       this.removal.delete(element.id);
+      if (this.outgoing.get(layerOf(element.id))?.element.id === element.id) this.outgoing.delete(layerOf(element.id));
     }
     for (const item of changed) {
       this.ack.set(item.element.id, { json: item.json, at: now });

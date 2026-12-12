@@ -15,6 +15,7 @@ import type { ReportPage } from "../weather/report.ts";
 import { freshObservation } from "../model/weather.ts";
 import { availableHours } from "../weather/forecast.ts";
 import type { Tutorial } from "./tutorial.ts";
+import type { ConnectionProblem } from "./connection.ts";
 
 export type Mode =
   | "welcome"
@@ -37,7 +38,15 @@ export type Mode =
 
 /** Why a message is showing, for screens whose front label depends on it. */
 export type MessageKind =
-  "info" | "save-failed" | "no-matches" | "query-short" | "query-long" | "search-failed" | "location-saved";
+  | "info"
+  | "save-failed"
+  | "no-matches"
+  | "query-short"
+  | "query-long"
+  | "search-failed"
+  | "location-saved"
+  | "no-wifi"
+  | "no-internet";
 
 /** A warning as its card and the rear display word it. */
 export interface AlertLabels {
@@ -86,6 +95,8 @@ export interface State {
   /** Start of the current weather attempt, for the native elapsed-time display. */
   weatherStartedAt: number;
   warningsUnavailable: boolean;
+  /** What kept the last poll from its service, if the connection was to blame. */
+  connection: ConnectionProblem | null;
   obs: Observation | null;
   hours: Hour[];
   /** When `hours` was received. */
@@ -139,6 +150,7 @@ export function initialState(): State {
     weatherLoading: false,
     weatherStartedAt: Date.now(),
     warningsUnavailable: false,
+    connection: null,
     obs: null,
     hours: [],
     forecastAt: 0,

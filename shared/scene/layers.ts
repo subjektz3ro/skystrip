@@ -57,38 +57,58 @@ export const KIND = {
 // Stacking order, back to front. The clock sits above every scene layer.
 export const Z = {
   sky: 0,
-  moon: 1,
-  clouds: 2,
-  wind: 3,
-  flock: 4,
+  /** The night sky's own light (`light.ts`): above the sky, under the moon. */
+  skyLight: 1,
+  moon: 2,
+  clouds: 3,
+  /** A city's light on an overcast night's cloud base, above the clouds. */
+  cityGlow: 4,
+  wind: 5,
+  flock: 6,
   // These play behind the ground too. They can overlap one another (a
   // flight during fireworks, birds under a rainbow); none hides another.
-  lightning: 4,
-  rainbow: 4,
-  fireworks: 4,
-  aircraft: 4,
-  ground: 5,
-  groundDetail: 6,
-  groundProp: 7,
-  road: 7,
-  windows: 7,
-  /** Sun, sky or moon light, then the scene's own lamps (`light.ts`): over the scenery,
-   * under what moves across it (traffic, the bunny, glitter), whose light it leaves out. */
-  light: 7,
-  traffic: 8,
+  lightning: 6,
+  rainbow: 6,
+  fireworks: 6,
+  aircraft: 6,
+  ground: 7,
+  groundDetail: 8,
+  groundProp: 9,
+  road: 9,
+  // The firmware sorts layers by depth with an unstable sort, so layers at the
+  // same depth can draw in either order. Each light has a depth of its own,
+  // above what it lights.
+  /** Sun, sky or moon light (`light.ts`): over the scenery, under what moves
+   * across it (traffic, the bunny, glitter), whose light it leaves out. */
+  light: 10,
+  /** The scene's own lamps, fire and windows, over the sun, sky or moon's light. */
+  lamplight: 12,
+  /** What gives its own light, kept as drawn: lit windows, the TV and the
+   * bedtime lamp, the campfire. Over every light on the scene, so none of them
+   * covers it, the fire's own light on the ground included. */
+  ownLight: 13,
+  /** A lightning strike's light on the scene, played with the strike. */
+  flash: 14,
+  traffic: 15,
   /** In front of the ground: lake spray, low cloud, and effects that light the water. */
-  overGround: 8,
-  precipitation: 9,
-  fireflies: 10,
-  orbit: 11,
-  chimney: 11,
-  bird: 12,
-  leaves: 13,
-  air: 14,
-  fog: 15,
+  overGround: 15,
+  precipitation: 16,
+  /** Rain and snow shining in the lamps' light, in step with the rain or snow. */
+  litPrecipitation: 17,
+  fireflies: 18,
+  orbit: 19,
+  chimney: 19,
+  bird: 20,
+  leaves: 21,
+  air: 22,
+  fog: 23,
+  /** Lamplight scattered by fog, above the fog itself. */
+  fogGlow: 24,
+  /** A low sun's shafts through the trees, lit in the fog. */
+  sunRays: 25,
 } as const;
 
-export const METEOR_Z = 16;
-export const CLOCK_Z = 17;
+export const METEOR_Z = 26;
+export const CLOCK_Z = 27;
 
 export type Add = (name: string, asset: Asset, z: number) => void;

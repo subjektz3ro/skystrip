@@ -27,6 +27,11 @@ in the BUSY Bar emulator for behaviour that does not depend on timing. See
    can block input for seconds on the bar, so `test/util/stream.test.ts` counts
    the slow operations (character reads, conversions, iterator steps) instead of
    timing them.
+6. Take the bar off Wi-Fi and put it back. Off Wi-Fi, the scene's rear names the
+   problem ("No Wi-Fi: weather Nm old") after the next failed poll, and NO WI-FI
+   shows on the front once there is no reading to draw; a location lookup shows
+   NO WI-FI too. Back on Wi-Fi, the scene returns within about a minute of the
+   bar rejoining. Check the log for anything beyond the expected DNS errors.
 
 Report measured values with sample counts and the worst case. A reproducible
 input stall is a defect even when every test passes.

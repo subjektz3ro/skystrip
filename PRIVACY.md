@@ -17,6 +17,14 @@ In the bar's per-app storage, and nowhere else:
 
 Settings → Reset setup erases all of it.
 
+## What is asked of the bar
+
+When a request fails, SkyStrip asks the bar whether it is on Wi-Fi, to say
+whether the bar's Wi-Fi or the internet is to blame, and while the bar is off
+Wi-Fi it asks again once a minute. The bar's answer also names the network and
+the bar's address; SkyStrip keeps only whether the bar is connected, and stores,
+logs and shows none of the rest.
+
 ## What is sent, and to whom
 
 SkyStrip contacts these services directly from the bar. Each sees the bar's

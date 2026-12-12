@@ -372,6 +372,7 @@ test("every setup and Settings submenu has the appropriate front control cue", (
     "zip-finding": null,
     automatic: null,
     "automatic-failed": "start",
+    "automatic-no-wifi": "start",
     confirm: "press",
     "confirm-failed": "press",
     "global-confirm": "press",
@@ -384,7 +385,9 @@ test("every setup and Settings submenu has the appropriate front control cue", (
     "No matches; try a nearby city": "both",
     "Enter a valid US ZIP": "both",
     "ZIP not found": "both",
-    "Check Wi-Fi; try again": "both",
+    "Location unavailable; try again": "both",
+    "Bar is not on Wi-Fi": "both",
+    "zip-no-wifi": "both",
   };
   for (const name of Object.keys(fixtures)) {
     if (/^(holiday-)?(setting|editing)-|^about-|^location-|^zip-\d|^character-|save-failure$/.test(name)) {

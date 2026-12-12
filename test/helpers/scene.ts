@@ -124,11 +124,23 @@ export const layerIds = (input: SceneInput) => planScene(input).layers.map((cand
 export function lightKind(input: SceneInput): string {
   const light = planned(input, "light");
   assert.ok(light, "every scene has a light layer");
-  const bank = parseInt(light.path.slice(-8, -5), 16);
-  const id = bank * 64 + parseInt(light.section, 16);
+  return lightVariant(light).kind;
+}
+
+/** The light block and conditions a light layer was looked up with, such as "lhe", [3, 3, 0, 0]. */
+export function lightVariant(asset: { path: string; section: string }): { kind: string; args: number[] } {
+  const bank = parseInt(asset.path.slice(-8, -5), 16);
+  const id = bank * 64 + parseInt(asset.section, 16);
   for (const [kind, table] of Object.entries(index as Record<string, { d: number[]; o?: number }>)) {
     const size = table.d.reduce((a, b) => a * b, 1);
-    if (table.o !== undefined && id >= table.o && id < table.o + size) return kind;
+    if (table.o === undefined || id < table.o || id >= table.o + size) continue;
+    let rest = id - table.o;
+    const args = table.d.map(() => 0);
+    for (let i = table.d.length - 1; i >= 0; i--) {
+      args[i] = rest % table.d[i];
+      rest = Math.floor(rest / table.d[i]);
+    }
+    return { kind, args };
   }
-  throw new Error("The light layer is not in any light block");
+  throw new Error("The layer is not in any light block");
 }

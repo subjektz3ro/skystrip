@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import details from "../../shared/data/detail-banks.json" with { type: "json" };
 import type { DemoPreset } from "../../shared/scene/demo.ts";
+import { Z } from "../../shared/scene/layers.ts";
+import { packagedAsset } from "../../shared/scene/catalog.ts";
 import { planScene } from "../../shared/scene/plan.ts";
 import { SCENES } from "../../shared/scene/scenes.ts";
 import type { SceneInput, SceneName } from "../../shared/model/scene.ts";
@@ -15,6 +17,7 @@ import {
   julyNight,
   layer,
   layerIds,
+  lightVariant,
   planned,
   preset,
   ref,
@@ -29,11 +32,24 @@ import {
 // satisfies the same schedule.
 const TELEVISION = {
   id: "layer-window",
-  path: "appmeta/scenes/s9322dac4986d233b/00/065.anim",
-  section: "22",
-  z: 7,
+  path: "appmeta/scenes/s99af13219d9c8808/00/067.anim",
+  section: "00",
+  z: Z.ownLight,
 };
-const BEDTIME_LAMP = { ...TELEVISION, path: "appmeta/scenes/s9322dac4986d233b/00/004.anim", section: "38" };
+const BEDTIME_LAMP = { ...TELEVISION, path: "appmeta/scenes/s99af13219d9c8808/00/004.anim", section: "39" };
+/** The TV playing inside its own light, once the lamps are lit (the light's sources 3 to 5). */
+const TV_IN_ITS_LIGHT = "the TV, inside its light";
+
+/** What the House window shows: the TV or the lamp on its own, or the TV inside its light. */
+function windowShows(input: SceneInput) {
+  const window = planned(input, "window");
+  if (window) return window;
+  const light = planned(input, "lamplight");
+  return light && Math.floor(lightVariant(light).args[0] / 3) === 1 ? TV_IN_ITS_LIGHT : undefined;
+}
+
+/** Where the TV plays at this moment: on its own, or inside its light once the lamps are lit. */
+const television = (input: SceneInput) => (has(input, "lamplight") ? TV_IN_ITS_LIGHT : TELEVISION);
 
 test("the TV plays from 19:00 to 01:00 local time, followed by the bedtime lamp until 05:00", () => {
   const times = [
@@ -57,8 +73,8 @@ test("the TV plays from 19:00 to 01:00 local time, followed by the bedtime lamp 
           },
         });
         assert.deepEqual(
-          planned(input, "window"),
-          expected,
+          windowShows(input),
+          expected === TELEVISION ? television(input) : expected,
           `${hour}:${minute}:${second}, offset ${offset}, preview ${preview}`,
         );
       }
@@ -67,11 +83,25 @@ test("the TV plays from 19:00 to 01:00 local time, followed by the bedtime lamp 
 });
 
 test("the TV starts at 19:00 even before sunset, while the original bedtime lamp still requires darkness", () => {
-  for (const sun of [-20, 1, 40]) {
-    assert.deepEqual(planned(inputFor("MOONLIT", "house", { hour: 19, sun }), "window"), TELEVISION);
+  for (const sun of [1, 40]) {
+    assert.deepEqual(windowShows(inputFor("MOONLIT", "house", { hour: 19, sun })), TELEVISION);
   }
+  assert.equal(windowShows(inputFor("MOONLIT", "house", { hour: 19, sun: -20 })), TV_IN_ITS_LIGHT);
   assert.deepEqual(planned(inputFor("MOONLIT", "house", { hour: 3, sun: -20 }), "window"), BEDTIME_LAMP);
   assert.equal(planned(inputFor("MOONLIT", "house", { hour: 3, sun: 40 }), "window"), undefined);
+});
+
+// The bar plays every animation on its own clock, so a TV picture and its light
+// drawn as two animations drift apart over an evening (docs/DESIGN.md, "Light").
+test("once the lamps are lit the TV plays inside its own light, so the two never drift apart", () => {
+  for (const sun of [-4, -20]) {
+    const night = inputFor("MOONLIT", "house", { hour: 21, sun });
+    assert.equal(planned(night, "window"), undefined, `sun ${sun}: no picture of its own`);
+    assert.equal(lightVariant(planned(night, "lamplight")!).args[0], 3, `sun ${sun}: the TV's light, picture and all`);
+  }
+  const dusk = inputFor("MOONLIT", "house", { hour: 19, sun: -2 });
+  assert.deepEqual(planned(dusk, "window"), TELEVISION, "before the lamps are lit the picture plays alone");
+  assert.equal(planned(dusk, "lamplight"), undefined);
 });
 
 test("the snowman is built once the snow lies 8 cm deep", () => {
@@ -222,6 +252,20 @@ test("Skyline traffic follows the local hour: none late at night, most in the ru
       assert.equal(traffic.path, details.cityTraffic.path);
     }
   }
+});
+
+test("a rainy night's traffic throws its light on the wet road, by the hour's density", () => {
+  for (const [hour, density] of CITY_HOURS) {
+    const input = skylineAt(hour);
+    input.weather = { ...input.weather, rain: true, rain_tier: 1, cloud_frac: 1 };
+    const traffic = planned(input, "city-traffic")!;
+    const wet = (details as Record<string, { path: string }>).cityTrafficWet;
+    assert.ok(wet, "the wet nights' bank");
+    assert.equal(traffic.path, wet.path, `${hour}:00`);
+    assert.equal(traffic.section, hex(density * 3 + 0), `${hour}:00`);
+  }
+  const dry = planned(skylineAt(21), "city-traffic")!;
+  assert.equal(dry.path, details.cityTraffic.path, "a dry night keeps the dry set");
 });
 
 test("Skyline windows are lit by how many people are in at the local hour", () => {
@@ -409,6 +453,21 @@ test("the spray off the lake is harder in a gale", () => {
 const foggyMoonlitLake = () =>
   inputFor("MOONLIT", "lakefront", { weather: { ...preset("MOONLIT").weather, fog: true } });
 
+/**
+ * The clear moonlit lake under a moon at `moonPhase` (0 to 28, full at 14),
+ * with this much cloud, the moon at catalog arc step `step` of 0 to 6.
+ */
+function lakeUnderMoon(moonPhase: number, cloud_frac = 0, step = 3): SceneInput {
+  const input = inputFor("MOONLIT", "lakefront", { weather: { ...preset("MOONLIT").weather, cloud_frac } });
+  return withEnvironment(input, { moonPhase, lunar: { ...input.environment.lunar, arc: step / 6 } });
+}
+
+/** The glitter packaged for these steps: arc, source (the sun, then four moons), cloud, fog. */
+const glitter = (...steps: number[]) => ref(packagedAsset("glitter", steps));
+
+/** The glitter the plan lays on the lake. */
+const laid = (input: SceneInput) => ref(planned(input, "glitter"));
+
 test("the moon glitters on the lake", () => {
   assert.ok(has(inputFor("MOONLIT", "lakefront"), "glitter"));
 });
@@ -428,13 +487,44 @@ test("there is no glitter away from the lake, or in a storm", () => {
   assert.ok(!has(inputFor("MOONLIT", "house"), "glitter") && !has(inputFor("STORM", "lakefront"), "glitter"));
 });
 
+test("the moon's glitter is as strong as its phase", () => {
+  const paths = [3.5, 7, 10.5, 14].map((phase) => laid(lakeUnderMoon(phase)));
+  assert.deepEqual(paths, [glitter(3, 1, 0, 0), glitter(3, 2, 0, 0), glitter(3, 3, 0, 0), glitter(3, 4, 0, 0)]);
+  assert.equal(new Set(paths).size, 4, "a crescent, a quarter, a gibbous and a full moon each lay their own path");
+  assert.equal(laid(lakeUnderMoon(24.5)), paths[0], "a waning crescent lays a waxing one's");
+});
+
+test("cloud in front of the moon dims its glitter", () => {
+  const under = (cloud: number) => laid(lakeUnderMoon(14, cloud));
+  assert.equal(under(0), under(0.2), "thin cloud takes nothing");
+  assert.deepEqual(
+    [under(0.2), under(0.45), under(0.8)],
+    [glitter(3, 4, 0, 0), glitter(3, 4, 1, 0), glitter(3, 4, 2, 0)],
+  );
+  assert.equal(new Set([under(0.2), under(0.45), under(0.8)]).size, 3, "each cloud step has its own path");
+});
+
+test("the moon's glitter follows it across the lake, by its position", () => {
+  const paths = [0, 1, 2, 3, 4, 5, 6].map((step) => laid(lakeUnderMoon(14, 0, step)));
+  assert.deepEqual(
+    paths,
+    [0, 1, 2, 3, 4, 5, 6].map((step) => glitter(step, 4, 0, 0)),
+  );
+  assert.equal(new Set(paths).size, 7);
+});
+
+test("the sun's glitter is one path under any cloud that leaves the sun showing", () => {
+  const sunny = preset("SUNNY DAY").weather;
+  const under = (cloud_frac: number) => laid(inputFor("SUNNY DAY", "lakefront", { weather: { ...sunny, cloud_frac } }));
+  assert.ok(under(0), "the sun glitters");
+  assert.equal(under(0.45), under(0));
+  assert.equal(under(0.8), under(0));
+});
+
 test("the lakefront wheel turns to a silhouette only with the moon behind it", () => {
-  const moonAt = (arc: number) => {
-    const input = inputFor("MOONLIT", "lakefront");
-    input.environment = { ...input.environment, lunar: { ...input.environment.lunar, arc } };
-    return has(input, "wheel");
-  };
-  assert.ok(moonAt(0.5) && !moonAt(0) && !moonAt(1));
+  const behind = (step: number) => has(lakeUnderMoon(14, 0, step), "wheel");
+  // The moon's disc covers the wheel at its third and fourth positions only.
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6].filter(behind), [2, 3]);
   assert.ok(!has(inputFor("SUNNY DAY", "lakefront"), "wheel"));
 });
 
@@ -445,11 +535,11 @@ test("TV breaks expose warm windows for one continuous 10–20 minute stretch ea
       const quiet: number[] = [];
       for (let minute = 0; minute < 60; minute++) {
         const input = sceneInput({ environment: { timestamp: Date.UTC(2026, 11, day, hour, minute) } });
-        const window = planned(input, "window");
+        const window = windowShows(input);
         if (!window) quiet.push(minute);
-        else assert.deepEqual(window, TELEVISION, "every lit TV minute retains the original animation");
+        else assert.deepEqual(window, television(input), "every lit TV minute retains the original animation");
         assert.deepEqual(
-          planned({ ...input, preview: true, seed: 85 }, "window"),
+          windowShows({ ...input, preview: true, seed: 85 }),
           window,
           "redraws and previews do not reroll the break",
         );
@@ -481,7 +571,8 @@ test("intermediate crowns use bare branches, then the original leafy and autumn 
         assert.deepEqual(planned(sample, ground), bare, `${scene} ${foliage}: visible twigs under the leaves`);
         const overlay = planned(sample, "tree-growth")!;
         assert.ok(overlay.path.startsWith("appmeta/details/t"));
-        assert.equal(overlay.z, 7, "under moonlight, precipitation and the clock");
+        assert.equal(overlay.z, Z.groundProp);
+        assert.ok(overlay.z < Z.light, "under the light, precipitation and the clock");
       }
     }
     for (const foliage of [0, 1, 2] as const) assert.equal(planned({ ...input, foliage }, "tree-growth"), undefined);
