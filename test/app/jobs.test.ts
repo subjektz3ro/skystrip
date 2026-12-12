@@ -4,7 +4,9 @@
 // own failure.
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { App } from "../../shared/app/context.ts";
+import { setImmediate as settle } from "node:timers/promises";
+import type { App, Job } from "../../shared/app/context.ts";
+import { deferred } from "../helpers/app.ts";
 import { abandonJob, runJob } from "../../shared/app/jobs.ts";
 import { initialState } from "../../shared/app/state.ts";
 import { searchProblemText } from "../../shared/location/search.ts";
@@ -51,12 +53,12 @@ test("an abandoned city search says the search is unavailable", () => {
 });
 
 for (const job of ["locate", "auto"] as const) {
-  test(`an abandoned ${job === "auto" ? "automatic location" : "ZIP lookup"} asks for the Wi-Fi to be checked`, () => {
+  test(`an abandoned ${job === "auto" ? "automatic location" : "ZIP lookup"} says the location is unavailable`, () => {
     const locating = app();
     locating.state.locating = true;
     abandonJob(locating, job);
     assert.equal(locating.state.locating, false);
-    assert.equal(locating.state.message, "Check Wi-Fi; try again");
+    assert.equal(locating.state.message, "Location unavailable; try again");
   });
 }
 
@@ -90,6 +92,119 @@ test("a foliage job without a live weather snapshot is a no-op", async () => {
   polling.refresh.foliagePending = true;
   await runJob(polling, "foliage", () => true);
   assert.equal(polling.refresh.foliagePending, false);
+});
+
+test("a weather poll cancelled while the bar's Wi-Fi answer is pending changes nothing", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: NOW });
+  const polling = app();
+  polling.state.place = match("London");
+  const answer = deferred<boolean>();
+  Object.assign(polling, {
+    weatherClient: {
+      fetch: async () => {
+        throw Error("Open-Meteo: DNS error");
+      },
+    },
+    onWifi: () => answer.promise,
+  });
+  let valid = true;
+  const running = runJob(polling, "weather", () => valid);
+  await settle();
+  valid = false;
+  answer.resolve(false);
+  await running;
+  assert.equal(polling.state.connection, null);
+  assert.equal(polling.state.message, "");
+});
+
+test("a Wi-Fi check the bar can't answer goes back to polling at once, and logs why", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: NOW });
+  const checking = app();
+  const logged: unknown[] = [];
+  Object.assign(checking, {
+    onWifi: async () => {
+      throw Error("Wi-Fi status unavailable (503)");
+    },
+    logError: (error: unknown) => logged.push(error),
+  });
+  checking.refresh.offWifi = true;
+  await runJob(checking, "wifi", () => true);
+  assert.equal(checking.refresh.offWifi, false);
+  assert.equal(checking.refresh.nextWeather, NOW);
+  assert.equal(checking.refresh.nextAlerts, NOW);
+  assert.equal(logged.length, 1);
+});
+
+/**
+ * Runs `job` on `fake` with the bar's Wi-Fi answer held, cancels the job,
+ * then lets the bar `answer`: true or false, or an error.
+ */
+async function cancelledWhileAsking(fake: App, job: Job, answer: boolean | Error) {
+  const held = deferred<boolean>();
+  Object.assign(fake, { onWifi: () => held.promise });
+  let valid = true;
+  const running = runJob(fake, job, () => valid);
+  await settle();
+  valid = false;
+  if (answer instanceof Error) held.reject(answer);
+  else held.resolve(answer);
+  await running;
+}
+
+test("a Wi-Fi check cancelled while the bar's answer is pending changes nothing", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: NOW });
+  const checking = app();
+  checking.refresh.offWifi = true;
+  checking.refresh.nextWifiCheck = NOW - MINUTE;
+  await cancelledWhileAsking(checking, "wifi", true);
+  assert.equal(checking.refresh.offWifi, true);
+  assert.equal(checking.refresh.nextWifiCheck, NOW - MINUTE);
+});
+
+test("a Wi-Fi check cancelled while the bar's answer is pending logs nothing when it fails", async () => {
+  const checking = app();
+  const logged: unknown[] = [];
+  Object.assign(checking, { logError: (error: unknown) => logged.push(error) });
+  await cancelledWhileAsking(checking, "wifi", Error("Wi-Fi status unavailable (503)"));
+  assert.equal(logged.length, 0);
+});
+
+test("a ZIP lookup cancelled while the bar's Wi-Fi answer is pending leaves no message", async () => {
+  const locating = app();
+  locating.state.zip = "60666";
+  locating.state.locating = true;
+  Object.assign(locating, {
+    locations: {
+      search: async () => {
+        throw Error("DNS error");
+      },
+    },
+  });
+  await cancelledWhileAsking(locating, "locate", false);
+  assert.equal(locating.state.message, "");
+});
+
+test("a warnings poll cancelled while the bar's Wi-Fi answer is pending records no problem", async (t) => {
+  const polling = app();
+  polling.state.place = match("London");
+  t.mock.method(globalThis, "fetch", async () => {
+    throw Error("DNS error");
+  });
+  await cancelledWhileAsking(polling, "alerts", false);
+  assert.equal(polling.state.connection, null);
+  assert.notEqual(polling.refresh.offWifi, true);
+});
+
+test("an abandoned Wi-Fi check goes back to polling at once", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: NOW });
+  const checking = app();
+  checking.state.connection = "wifi";
+  checking.refresh.offWifi = true;
+  abandonJob(checking, "wifi");
+  assert.equal(checking.refresh.offWifi, false);
+  assert.equal(checking.refresh.nextWeather, NOW);
+  assert.equal(checking.refresh.nextAlerts, NOW);
+  assert.equal(checking.state.connection, "wifi", "the scene names the problem until a poll reports");
 });
 
 test("an abandoned weather download says so and is tried again a minute later", (t) => {

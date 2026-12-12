@@ -102,9 +102,9 @@ async function failedUnexpectedly(t: TestContext) {
   return h;
 }
 
-test("an automatic location that fails unexpectedly asks for the Wi-Fi to be checked, not the error's text", async (t) => {
+test("an automatic location that fails unexpectedly says the location is unavailable, not the error's text", async (t) => {
   const h = await failedUnexpectedly(t);
-  assert.ok(h.texts().includes("Check Wi-Fi; try again"));
+  assert.ok(h.texts().includes("Location unavailable; try again"));
   assert.ok(!h.texts().some((text) => text.includes("ENOTFOUND")), h.texts().join(" | "));
 });
 

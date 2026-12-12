@@ -13,7 +13,7 @@ import type { JobQueue } from "./job-queue.ts";
 import type { Painter } from "./painter.ts";
 import type { State } from "./state.ts";
 
-export type Job = "auto" | "locate" | "search" | "weather" | "alerts" | "foliage";
+export type Job = "auto" | "locate" | "search" | "weather" | "alerts" | "foliage" | "wifi";
 type Timer = ReturnType<typeof setTimeout>;
 
 /** When the next poll of each source is due, and how often it has failed. */
@@ -25,6 +25,9 @@ interface RefreshSchedule {
   nextAlerts: number;
   alertFailures: number;
   foliagePending: boolean;
+  /** The bar said it is off Wi-Fi: polls wait, and the bar is asked again at `nextWifiCheck`. */
+  offWifi: boolean;
+  nextWifiCheck: number;
 }
 
 /** Timers and bookkeeping behind the live scene, its readout and reports. */
@@ -77,6 +80,8 @@ export interface App {
   editOriginal: Preferences | null;
 
   logError(error: unknown): void;
+  /** Whether the bar is on Wi-Fi, as it says itself; rejects when it cannot say. */
+  readonly onWifi: () => Promise<boolean>;
   /** Repaints the UI and pauses the scene while something covers it. */
   redraw(): void;
   readonly quit: () => Promise<void>;

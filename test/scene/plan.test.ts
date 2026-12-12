@@ -165,7 +165,7 @@ test("away from the water, each burst's light falls on the scene, in step with t
   ] as const) {
     const input = inputFor("FIREWORKS", scene);
     const glow = JSON.parse(layer(input, "fireworks-glow"));
-    assert.deepEqual({ path: glow.path, section: glow.section }, packagedAsset("glow", [row]), scene);
+    assert.deepEqual({ path: glow.path, section: glow.section }, packagedAsset("glow", [row, 0]), scene);
     assert.ok(
       glow.z > JSON.parse(layer(input, "fireworks")).z,
       `${scene}: the light lies on the ground, the bursts behind it`,
@@ -607,7 +607,7 @@ test("every sampled layer has a whole-number depth and a path within the firmwar
   }
 });
 
-test("the sample reaches over 3000 animations, held in fewer than 300 bank files that all exist", () => {
+test("the sample reaches over 3000 animations, held in banks of many each that all exist", () => {
   const files = new Set<string>();
   const variants = new Set<string>();
   for (const { layers } of sampledPlans()) {
@@ -618,5 +618,6 @@ test("the sample reaches over 3000 animations, held in fewer than 300 bank files
   }
   for (const file of files) assert.ok(existsSync(new URL("../../src/" + file, import.meta.url)), file);
   assert.ok(variants.size > 3000);
-  assert.ok(files.size < 300, "bounded banks replace thousands of tiny files");
+  // About 25 variants a bank file in this sample, from under 450 files in all.
+  assert.ok(files.size < 450 && variants.size >= 10 * files.size, "bounded banks replace thousands of tiny files");
 });

@@ -4,12 +4,18 @@
 // a cloud base at night. Every layer is a block in the catalog.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { packagedAsset } from "../../shared/scene/catalog.ts";
+import { nearest, packagedAsset } from "../../shared/scene/catalog.ts";
 import { planScene } from "../../shared/scene/plan.ts";
 import { DEMO_PRESETS, demoInput } from "../../shared/scene/demo.ts";
 import { DEFAULT_SCENE_SETTINGS } from "../../shared/model/preferences.ts";
 import type { SceneInput, SceneName, SceneWeather } from "../../shared/model/scene.ts";
 import { has, planned, ref, sceneInput } from "../helpers/scene.ts";
+import { conditions } from "../../shared/scene/conditions.ts";
+import { fogDensity } from "../../shared/scene/fog.ts";
+import { Z } from "../../shared/scene/layers.ts";
+import { LIGHTNING } from "../../shared/scene/effects.ts";
+import { SCENE_ART } from "../../shared/scene/scenery.ts";
+import spec from "../../shared/data/catalog-spec.json" with { type: "json" };
 
 const SCENES: SceneName[] = ["house", "forest", "skyline", "grove", "lakefront"];
 
@@ -189,6 +195,137 @@ test("the city lights an overcast night's cloud base; the countryside does not",
   );
   assert.ok(!has(at("forest", NIGHT, { cloud_frac: 1 }), "city-glow"));
   assert.ok(!has(at("skyline", NIGHT), "city-glow"), "not under a clear sky");
+});
+
+// --- Partly cloudy days, sun rays in fog, rain and snow in the lamps' light ---
+
+// Fair-weather clouds are hundreds of metres across, wider than any scene
+// (25-86 m), so a cloud's shadow never drifts across one as a band; a partly
+// cloudy day keeps the steady sunlight of its cloud step.
+test("a partly cloudy day keeps steady sunlight, with no shadow drifting across the scene", () => {
+  for (const scene of SCENES) {
+    for (const cloud_frac of [0.2, 0.45]) {
+      for (const moment of [NOON, { elev: 6 }]) {
+        const day = at(scene, moment, { cloud_frac, wind_kmh: 20, wind_dir: 270 });
+        const label = `${scene} at ${moment.elev} degrees under ${cloud_frac} cloud`;
+        assert.ok(has(day, "light"), label);
+        const between = planScene(day).layers.filter((layer) => layer.z > Z.light && layer.z < Z.lamplight);
+        assert.deepEqual(between, [], label);
+      }
+    }
+  }
+});
+
+test("a low sun in fog lights shafts through the trees, above the fog", () => {
+  const foggy = { fog: true, humidity: 99, visibility_m: 300 };
+  const morning = at("forest", { hour: 7, minute: 30, elev: 6 }, foggy);
+  const c = conditions(morning);
+  const fog = nearest(spec.fogDensities, fogDensity(c));
+  assert.equal(ref(planned(morning, "sun-rays")), asset("lfy", [c.skyArc, 2, fog, 0]));
+  assert.ok(planned(morning, "sun-rays")!.z > planned(morning, "fog")!.z);
+  const winter = at("grove", { month: 1, hour: 9, minute: 0, elev: 2 }, foggy);
+  const w = conditions(winter);
+  const thin = nearest(spec.fogDensities, fogDensity(w));
+  assert.equal(
+    ref(planned(winter, "sun-rays")),
+    asset("lgy", [w.skyArc, 1, thin, 1]),
+    "bare trees have rays of their own",
+  );
+  assert.ok(!has(at("forest", { elev: 30 }, foggy), "sun-rays"), "not with the sun high");
+  assert.ok(!has(at("skyline", { elev: 6 }, foggy), "sun-rays"), "no trees for shafts in the city");
+  assert.ok(!has(at("forest", { elev: 6 }), "sun-rays"), "not without fog");
+});
+
+test("rain at night shines where the House window lights it, above the rain", () => {
+  const rain = { rain: true, rain_tier: 1, cloud_frac: 1, humidity: 95 };
+  const night = at("house", NIGHT, rain);
+  const c = conditions(night);
+  const window = Math.floor(SCENE_ART.house.light.source(c) / 3);
+  assert.equal(ref(planned(night, "lit-precipitation")), asset("lhr", [window, 1, 3]));
+  assert.ok(planned(night, "lit-precipitation")!.z > planned(night, "rain")!.z);
+  const dusk = at("house", { hour: 17, minute: 10, elev: -6 }, rain);
+  assert.equal(ref(planned(dusk, "lit-precipitation")), asset("lhr", [window, 0, 3]));
+});
+
+test("falling snow catches the light by its own pattern; lights must be on and in reach", () => {
+  const snow = { snow: true, cloud_frac: 1, temp_c: -3 };
+  const tent = at("forest", NIGHT, snow);
+  const seed = conditions(tent).seed;
+  assert.equal(ref(planned(tent, "lit-precipitation")), asset("lfr", [0, 1, 9 + seed * 5]));
+  assert.ok(!has(at("house", NOON, snow), "lit-precipitation"), "lamps are off by day");
+  assert.ok(!has(at("skyline", NIGHT, snow), "lit-precipitation"), "the towers' windows are too far off");
+  assert.ok(!has(at("grove", NIGHT, snow), "lit-precipitation"), "an ordinary night in the grove has no lights");
+  const christmas = at("grove", { month: 12, day: 24, hour: 23, minute: 30, elev: -18 }, snow);
+  assert.ok(has(christmas, "lit-precipitation"), "but its Christmas lights do");
+});
+
+test("lightning lights the scene by the strike's strength, at dusk or at night, never by day", () => {
+  const storm = { thunder: true, rain: true, cloud_frac: 1 };
+  const night = at("house", NIGHT, storm);
+  assert.deepEqual(
+    [0, 1, 2, 3, 4, 5].map((variant) => ref(LIGHTNING.light!(night, variant)?.asset)),
+    [0, 0, 1, 0, 0, 1].map((strike) => asset("lhb", [strike, 1, 0])),
+  );
+  const lake = at("lakefront", { hour: 17, minute: 10, elev: -6 }, { ...storm, snow_depth_m: 0.2, temp_c: -2 });
+  assert.equal(ref(LIGHTNING.light!(lake, 7)?.asset), asset("lwb", [1, 0, 1]));
+  assert.equal(LIGHTNING.light!(at("house", NOON, storm), 0), undefined);
+});
+
+test("snow on a fireworks night catches more of the bursts' light", () => {
+  const newYear = { month: 12, day: 31, hour: 23, minute: 50, elev: -30 };
+  assert.equal(ref(planned(at("house", newYear), "fireworks-glow")), asset("glow", [0, 0]));
+  const snowy = at("house", newYear, { snow_depth_m: 0.2, temp_c: -4 });
+  assert.equal(ref(planned(snowy, "fireworks-glow")), asset("glow", [0, 1]));
+});
+
+// --- The order the light is drawn in ---
+
+/** The depth of the planned layer "layer-<name>". */
+function depth(input: SceneInput, name: string): number {
+  const found = planned(input, name);
+  assert.ok(found, `${name} is planned`);
+  return found.z;
+}
+
+/** Asserts that each named layer draws strictly above the one before it. */
+function stacked(input: SceneInput, names: string[]): void {
+  for (let i = 1; i < names.length; i++) {
+    assert.ok(
+      depth(input, names[i]) > depth(input, names[i - 1]),
+      `${names[i]} draws above ${names[i - 1]}, never at the same depth`,
+    );
+  }
+}
+
+// The firmware sorts layers by depth with an unstable sort, so two layers at the
+// same depth can draw in either order. Light must never share a depth with what
+// it falls on.
+test("each light draws above what it lights, never at the same depth", () => {
+  const christmas = { month: 12, day: 24, hour: 23, minute: 30, elev: -18 };
+  const snowyHouse = at("house", christmas, { snow_depth_m: 0.2, temp_c: -5 });
+  stacked(snowyHouse, ["snowman", "light"]);
+  stacked(at("grove", christmas), ["holiday", "light"]);
+  const city = at("skyline", NIGHT, { cloud_frac: 1 });
+  stacked(city, ["city-road", "light", "lamplight", "city-traffic"]);
+  stacked(city, ["clouds", "city-glow"]);
+  const backdrop = planScene(city).layers[0];
+  assert.ok(depth(city, "sky-light") > backdrop.z, "the night sky's light draws above the sky");
+  const foggy = at("house", NIGHT, { fog: true, humidity: 99, cloud_frac: 1 });
+  stacked(foggy, ["fog", "fog-glow"]);
+});
+
+// What gives its own light keeps it: the sun, sky or moon's light and the lamps'
+// light on the scene all draw under lit windows, the TV, the bedtime lamp and the
+// campfire, so the fire's own light never covers a flame.
+test("lit windows, the TV, the lamp and the campfire draw above every light on the scene", () => {
+  const tvByDay = at("house", { month: 6, day: 15, hour: 19, minute: 30, elev: 6 }, { cloud_frac: 0.3 });
+  stacked(tvByDay, ["light", "window"]);
+  stacked(at("house", { month: 12, day: 24, hour: 3, minute: 30, elev: -18 }), ["light", "lamplight", "window"]);
+  stacked(at("skyline", NIGHT, { cloud_frac: 1 }), ["light", "lamplight", "windows"]);
+  const storm = at("skyline", { hour: 15, elev: 30 }, { thunder: true, rain: true, cloud_frac: 1, rain_tier: 1 });
+  stacked(storm, ["light", "windows"]);
+  stacked(at("forest", { month: 7, day: 15, hour: 20, minute: 50, elev: 1 }), ["light", "campfire"]);
+  stacked(at("forest", NIGHT), ["light", "lamplight", "campfire"]);
 });
 
 // --- Coverage of every state the app can show ---

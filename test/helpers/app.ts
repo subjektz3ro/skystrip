@@ -338,6 +338,26 @@ function fakeServices(t: TestContext) {
   };
 }
 
+/** What the bar says when asked whether it is on Wi-Fi: "fail" when it cannot say. */
+type WifiAnswer = boolean | "fail" | Promise<boolean>;
+
+/** The bar's answer to whether it is on Wi-Fi: yes, unless a test says otherwise. */
+function fakeWifi() {
+  let answer: WifiAnswer = true;
+  let asks = 0;
+  return {
+    async onWifi(): Promise<boolean> {
+      asks++;
+      if (answer === "fail") throw new Error("Wi-Fi status unavailable (503)");
+      return answer;
+    },
+    set(value: WifiAnswer) {
+      answer = value;
+    },
+    asks: () => asks,
+  };
+}
+
 /**
  * Starts from a saved place in fair weather, with nothing else stored. Time
  * only moves through `advance`, one due timer at a time, and every draw is
@@ -354,6 +374,7 @@ export function appHarness(t: TestContext, options: AppHarnessOptions = {}) {
   const engine = recordingEngine(!!options.realEngine);
   const display = fakeDisplay();
   const services = fakeServices(t);
+  const wifi = fakeWifi();
 
   return {
     /** What storage holds now, by key. */
@@ -377,6 +398,7 @@ export function appHarness(t: TestContext, options: AppHarnessOptions = {}) {
         engine: engine.build,
         weatherClient: () => services.client,
         locations: () => new LocationClient(),
+        onWifi: wifi.onWifi,
       });
       await settle();
     },
@@ -422,6 +444,13 @@ export function appHarness(t: TestContext, options: AppHarnessOptions = {}) {
     fetch: services.fetch,
     /** Sets the live conditions the next weather poll reports, over the fair default. */
     setConditions: services.setConditions,
+    /**
+     * What the bar answers when asked whether it is on Wi-Fi: on Wi-Fi by
+     * default, "fail" when it cannot say, or a promise a test settles later.
+     */
+    setWifi: wifi.set,
+    /** How many times the app has asked the bar whether it is on Wi-Fi. */
+    wifiChecks: wifi.asks,
 
     /**
      * The text of every visible text element: on the front display ("front"),

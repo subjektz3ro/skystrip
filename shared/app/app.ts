@@ -6,6 +6,7 @@ import { APP_ID, APP_NAME } from "../util/identity.ts";
 import { AlertPresenter } from "../alerts/presenter.ts";
 import { CapState } from "../alerts/cap-state.ts";
 import { DisplayChannel } from "../display/channel.ts";
+import { barOnWifi } from "../display/wifi.ts";
 import { WeatherClient } from "../weather/client.ts";
 import { LocationClient } from "../location/search.ts";
 import { newSearch } from "./location-entry.ts";
@@ -47,6 +48,8 @@ export interface AppServices {
   ): SceneEngine;
   weatherClient(): WeatherClient;
   locations(): LocationClient;
+  /** Whether the bar is on Wi-Fi; rejects when the bar cannot say. */
+  onWifi(): Promise<boolean>;
 }
 
 const BAR_SERVICES: AppServices = {
@@ -54,6 +57,7 @@ const BAR_SERVICES: AppServices = {
   engine: (channel, change, log) => new SceneEngine(APP_ID, channel, change, log),
   weatherClient: () => new WeatherClient(foliageStore),
   locations: () => new LocationClient(),
+  onWifi: barOnWifi,
 };
 
 function createApp(quit: () => Promise<void>, services: AppServices): App {
@@ -107,6 +111,8 @@ function createApp(quit: () => Promise<void>, services: AppServices): App {
       nextAlerts: 0,
       alertFailures: 0,
       foliagePending: false,
+      offWifi: false,
+      nextWifiCheck: 0,
     },
     sceneFlow: {
       readoutTimer: null,
@@ -125,6 +131,7 @@ function createApp(quit: () => Promise<void>, services: AppServices): App {
     locationFromSettings: false,
     editOriginal: null,
     logError,
+    onWifi: () => services.onWifi(),
     redraw() {
       const covered = warning.active || !showsScene(state) || Date.now() < state.readoutUntil;
       engine.pause(covered);
@@ -176,7 +183,10 @@ function tick(app: App): void {
   // Nothing is fetched while the tutorial offer is up; see `answerOffer`.
   if (state.place && !app.jobs.busy && state.mode !== "offer") {
     const watching = state.mode === "scene" || state.mode === "report" || state.mode === "tutorial";
-    if (watching && now >= refresh.nextWeather) {
+    if (refresh.offWifi) {
+      // No poll can get through: the bar is asked each minute instead.
+      if (now >= refresh.nextWifiCheck) app.jobs.enqueue("wifi");
+    } else if (watching && now >= refresh.nextWeather) {
       app.jobs.enqueue("weather");
     } else if (now >= refresh.nextAlerts && app.weatherClient.metadata(state.place, now).coverage !== false) {
       app.jobs.enqueue("alerts");

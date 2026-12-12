@@ -12,13 +12,14 @@ import { WIND, windSide, blowsLeft, ambientLight } from "./conditions.ts";
 import type { Conditions } from "./conditions.ts";
 import { holidayIndex } from "./calendar.ts";
 import { fogDensity } from "./fog.ts";
+import { lampsLit, moonStep, SUNNY_CLOUD } from "./light.ts";
 import type { Moon } from "./moon.ts";
 
 /** With the sun below this, in degrees, lamps and windows come on. */
 const LAMPS_BELOW = 2;
 
-/** Arc steps at which the moon stands behind the lakefront's wheel. */
-const MOON_BEHIND_WHEEL = [1, 2, 3, 4];
+/** Arc steps at which the moon's disc stands behind the lakefront's wheel. */
+const MOON_BEHIND_WHEEL = [2, 3];
 
 /** Wind off the lake from which waves break over the seawall. */
 const SPRAY_KMH = 30;
@@ -41,8 +42,11 @@ function houseLayers(c: Conditions, add: Add): void {
   }
   // A TV break shows the ground art's warm windows; the dim lamp is used
   // only after the evening ends. All three play their authored pixels as is.
-  if (window === 1 || (window === 2 && c.elevation < LAMPS_BELOW)) {
-    add("window", packagedAsset("window", [window]), Z.windows);
+  // Once the lamps are lit the TV plays inside its own light, one animation:
+  // the bar runs each animation on its own clock, so a picture and its light
+  // sent apart drift out of step.
+  if ((window === 1 && !lampsLit(c)) || (window === 2 && c.elevation < LAMPS_BELOW)) {
+    add("window", packagedAsset("window", [window]), Z.ownLight);
   }
 }
 
@@ -65,7 +69,7 @@ function forestLayers(c: Conditions, add: Add): void {
   if (c.elevation < LAMPS_BELOW && c.dry) {
     const strength = wind < WIND.steady ? 0 : wind < WIND.strong ? 1 : wind < WIND.gale ? 2 : 3;
     const lean = wind >= WIND.stir ? windSide(c.weather) + 1 : 1;
-    add("campfire", packagedAsset(KIND.campfire, [strength, lean, c.seed]), Z.groundDetail);
+    add("campfire", packagedAsset(KIND.campfire, [strength, lean, c.seed]), Z.ownLight);
   }
   // The bunny hops over the light, as the traffic drives over it.
   if (c.dry) add("bunny", packagedAsset(KIND.bunny, [c.cloud, c.light, c.seed]), Z.traffic);
@@ -83,11 +87,17 @@ function skylineLayers(c: Conditions, add: Add): void {
 
   const rushHour = (hour >= 7 && hour <= 9) || (hour >= 16 && hour <= 19);
   const density = hour < 5 || hour >= 23 ? 0 : rushHour ? 2 : 1;
-  const traffic = (density * 3 + c.seed) * 2 + (night ? 1 : 0);
-  add("city-traffic", { path: DETAIL_BANKS.cityTraffic.path, section: sectionName(traffic) }, Z.traffic);
+  // On a wet night the road mirrors the lamps: their light reaches further, in a bank of its own.
+  if (night && (c.weather.rain || c.weather.thunder)) {
+    const wet = DETAIL_BANKS.cityTrafficWet;
+    add("city-traffic", { path: wet.path, section: sectionName(density * 3 + c.seed) }, Z.traffic);
+  } else {
+    const traffic = (density * 3 + c.seed) * 2 + (night ? 1 : 0);
+    add("city-traffic", { path: DETAIL_BANKS.cityTraffic.path, section: sectionName(traffic) }, Z.traffic);
+  }
 
   if (night || c.weather.thunder) {
-    add("windows", { path: DETAIL_BANKS.cityWindows.path, section: sectionName(cityWindows(c)) }, Z.windows);
+    add("windows", { path: DETAIL_BANKS.cityWindows.path, section: sectionName(cityWindows(c)) }, Z.ownLight);
   }
 }
 
@@ -131,15 +141,17 @@ function lakefrontDetails(c: Conditions, moon: Moon, add: Add): void {
     add("spray", packagedAsset(KIND.spray, [wind >= WIND.gale ? 1 : 0]), Z.overGround);
   }
   // The sun or moon lays a path of light on the water: sparkles in clear
-  // air, a soft band through fog.
-  const night = moon.visible && !moon.daytime;
-  if (c.sunVisible || (night && moon.casting)) {
+  // air, a soft band through fog. The moon's is as strong as its light: the
+  // art dims it by the moon's brightness step, the cloud, and how much of
+  // the disc the skyline hides at that arc step.
+  const step = moonStep(moon);
+  if (c.sunVisible || step >= 0) {
     const arc = c.sunVisible ? c.skyArc : moon.arc;
-    const variant = [arc, c.sunVisible ? 0 : 1, fogDensity(c) > 0 ? 1 : 0];
+    const variant = [arc, c.sunVisible ? 0 : 1 + step, SUNNY_CLOUD[c.cloud], fogDensity(c) > 0 ? 1 : 0];
     add("glitter", packagedAsset(KIND.glitter, variant), Z.overGround);
   }
   // With the moon behind it, the wheel shows as a dark ring instead of glowing.
-  if (night && MOON_BEHIND_WHEEL.includes(moon.arc)) {
+  if (moon.visible && !moon.daytime && MOON_BEHIND_WHEEL.includes(moon.arc)) {
     add("wheel", packagedAsset(KIND.wheel, [0]), Z.overGround);
   }
 }
@@ -150,6 +162,10 @@ export interface SceneLight {
   prefix: string;
   seasons: number;
   source(c: Conditions): number;
+  /** Whether a low sun in fog makes shafts between its trees. */
+  rays?: boolean;
+  /** The row of its lit rain and snow: which of its lights reach the falling drops, if any. */
+  precipitation?(c: Conditions): number | undefined;
 }
 
 /** A holiday's decorations are the only lights a scene has of its own. */
@@ -213,7 +229,14 @@ export const SCENE_ART: Record<SceneName, SceneArt> = {
     clouds: KIND.houseClouds,
     wind: KIND.houseWind,
     // The window's light (TV break, television or small-hours lamp) and the holiday's.
-    light: { prefix: "lh", seasons: 2, source: (c) => c.window * 3 + holidaySource(c) },
+    light: {
+      prefix: "lh",
+      seasons: 2,
+      source: (c) => c.window * 3 + holidaySource(c),
+      rays: true,
+      // The window's light reaches the rain in front of the house.
+      precipitation: (c) => c.window,
+    },
     fireflies: true,
     leaves: DETAIL_BANKS.houseLeaves,
     orbit: false,
@@ -228,7 +251,14 @@ export const SCENE_ART: Record<SceneName, SceneArt> = {
     ...WORLD_SKY,
     moon: KIND.forestMoon,
     // The campfire burns from dusk until rain or snow puts it out; the tent glows regardless.
-    light: { prefix: "lf", seasons: 1, source: (c) => (c.elevation < LAMPS_BELOW && c.dry ? 1 : 0) },
+    light: {
+      prefix: "lf",
+      seasons: 1,
+      source: (c) => (c.elevation < LAMPS_BELOW && c.dry ? 1 : 0),
+      rays: true,
+      // Rain and snow put the fire out; the tent still glows on the falling drops.
+      precipitation: () => 0,
+    },
     fireflies: true,
     leaves: DETAIL_BANKS.forestLeaves,
     orbit: true,
@@ -252,7 +282,14 @@ export const SCENE_ART: Record<SceneName, SceneArt> = {
     fireflies: true,
     leaves: DETAIL_BANKS.groveLeaves,
     decorations: 1,
-    light: { prefix: "lg", seasons: 2, source: holidaySource },
+    light: {
+      prefix: "lg",
+      seasons: 2,
+      source: holidaySource,
+      rays: true,
+      // Only holiday lights shine on the grove's rain and snow.
+      precipitation: (c) => (holidaySource(c) ? holidaySource(c) : undefined),
+    },
     glow: 3,
     trees: 2,
     // Rendered calm, and with a breeze from each side.
@@ -269,7 +306,13 @@ export const SCENE_ART: Record<SceneName, SceneArt> = {
     city: true,
     overWater: true,
     decorations: 2,
-    light: { prefix: "lw", seasons: 1, source: holidaySource },
+    light: {
+      prefix: "lw",
+      seasons: 1,
+      source: holidaySource,
+      // The trail lamps light the rain and snow along the shore.
+      precipitation: () => 0,
+    },
     details: lakefrontDetails,
     // Rendered for one season and one steady breeze.
     // Only distant things shimmer in the heat, and only here does the view

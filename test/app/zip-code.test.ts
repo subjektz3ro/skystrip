@@ -104,9 +104,9 @@ async function answeredWithoutJson(t: TestContext) {
   return h;
 }
 
-test("a ZIP lookup that fails unexpectedly asks for the Wi-Fi to be checked, not the error's text", async (t) => {
+test("a ZIP lookup that fails unexpectedly says the location is unavailable, not the error's text", async (t) => {
   const h = await answeredWithoutJson(t);
-  assert.ok(h.texts("back").includes("Check Wi-Fi; try again"));
+  assert.ok(h.texts("back").includes("Location unavailable; try again"));
   assert.ok(h.texts("front").includes("TRY AGAIN"));
   assert.ok(!h.texts().some((text) => text.includes("JSON")), h.texts().join(" | "));
 });

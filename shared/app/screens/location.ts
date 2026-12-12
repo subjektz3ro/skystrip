@@ -13,6 +13,13 @@ import { nwsCovers } from "../../weather/nws.ts";
 import { WHITE, CURSOR_INK, setupHeading, label, frontLines, rearStart, title } from "./parts.ts";
 import type { FrontHints, Canvas } from "./parts.ts";
 import { sceneScreen } from "./scene.ts";
+import { CONNECTION_LABELS } from "../connection.ts";
+
+/** The front's words for a lookup the connection kept from its service; empty otherwise. */
+function connectionLabel(state: State): string {
+  if (state.messageKind === "no-wifi") return CONNECTION_LABELS.wifi;
+  return state.messageKind === "no-internet" ? CONNECTION_LABELS.internet : "";
+}
 
 /**
  * Whether the country on show can be accepted: first-run setup and postal
@@ -28,8 +35,12 @@ export function searchReady(state: State): boolean {
 }
 
 export function autoScreen({ state, elements, rear }: Canvas): void {
-  if (state.locating) elements.push(title("FINDING..."));
-  else elements.push(...frontLines("auto-front", "NO LOCATION", "auto-action", "RETRY", { gesture: "start" }));
+  if (state.locating) {
+    elements.push(title("FINDING..."));
+  } else {
+    const top = connectionLabel(state) || "NO LOCATION";
+    elements.push(...frontLines("auto-front", top, "auto-action", "RETRY", { gesture: "start" }));
+  }
   rear("heading", APP_NAME, 2);
   rear("auto", state.locating ? "Finding your location" : "Automatic location failed", 18);
   rear("zip", "Back / wheel: other ways", 34);
@@ -124,7 +135,9 @@ export function searchScreen({ state, elements, rear }: Canvas): void {
   const search = state.search;
   const code = countryCodeAt(search.country);
   const letter = LETTERS[search.letter];
-  const problem = state.message ? SEARCH_PROBLEM_LABELS[state.messageKind] || "TRY AGAIN" : "";
+  const problem = state.message
+    ? connectionLabel(state) || SEARCH_PROBLEM_LABELS[state.messageKind] || "TRY AGAIN"
+    : "";
   const noMatches = !!state.message && state.messageKind === "no-matches";
   // The next action must be discoverable while looking only at the front.
   const gesture = searchReady(state) ? "start" : "both";
@@ -184,7 +197,13 @@ export function zipScreen({ state, elements, rear }: Canvas): void {
     elements.push(title("FINDING..."));
   } else {
     // Outside a lookup, a message is always a problem; the rear says which.
-    const heading = label("zip-country", state.message ? "TRY AGAIN" : "US ZIP ONLY", 0, 0, "front");
+    const heading = label(
+      "zip-country",
+      state.message ? connectionLabel(state) || "TRY AGAIN" : "US ZIP ONLY",
+      0,
+      0,
+      "front",
+    );
     heading.width = gestureTextWidth("both");
     elements.push(heading);
     // One cell per digit, so layout never depends on the font's digit widths.

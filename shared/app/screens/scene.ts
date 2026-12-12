@@ -19,8 +19,13 @@ import type { Place } from "../../model/place.ts";
 import type { Hour, Observation } from "../../model/weather.ts";
 import type { SceneProgress } from "../../scene/engine.ts";
 import { weatherMissing } from "../state.ts";
+import { CONNECTION_LABELS, connectionText, RECONNECT_HINT } from "../connection.ts";
+import type { ConnectionProblem } from "../connection.ts";
 
 const WARNINGS_UNAVAILABLE = "Warning updates unavailable";
+
+/** How the age line names a connection problem while an older reading is still shown. */
+const STALE_BECAUSE: Record<ConnectionProblem, string> = { wifi: "No Wi-Fi", internet: "No internet" };
 
 /** The warning's text, which covers whichever screen is showing. */
 export function alertScreen({ state, rear }: Canvas, alert: AlertLabels): void {
@@ -105,12 +110,13 @@ function weatherShown(canvas: Canvas, place: Place, shown: Hour | Observation, o
   rear("place", when, 2);
   rear("temperature", temperature(shown.tempC, state.preferences.units) + "  " + shown.description, 15);
   rear("scene-name", state.warningsUnavailable ? WARNINGS_UNAVAILABLE : sceneName, 28);
-  rear("age", sceneStatus(progress, state.revealing, forecast, obs, now), 41);
+  rear("age", sceneStatus(progress, state.revealing, forecast, obs, now, state.connection), 41);
 }
 
 /**
  * The line about the scene under the reading: how it is loading, or how
- * current the reading is. A cover is up only while the scene changes.
+ * current the reading is, and why it is not newer when the connection is to
+ * blame. A cover is up only while the scene changes.
  */
 function sceneStatus(
   progress: SceneProgress,
@@ -118,13 +124,16 @@ function sceneStatus(
   forecast: Hour | null,
   obs: Observation | null,
   now: number,
+  connection: ConnectionProblem | null,
 ): string {
   if (progress.error) return "Scene update failed; retrying";
   if (covered || !progress.settled) return "Painting your scene...";
   if (forecast) {
     return forecast.rainChance === null ? "Precip chance unavailable" : `Precip chance ${forecast.rainChance}%`;
   }
-  return obs ? `Local weather: ${Math.max(0, Math.floor((now - obs.at) / MINUTE))}m ago` : "";
+  if (!obs) return "";
+  const minutes = Math.max(0, Math.floor((now - obs.at) / MINUTE));
+  return connection ? `${STALE_BECAUSE[connection]}: weather ${minutes}m old` : `Local weather: ${minutes}m ago`;
 }
 
 /** No reading to draw a scene from: why, and what the controls can do about it. */
@@ -140,11 +149,11 @@ function noWeatherScreen(canvas: Canvas, incomplete: boolean, canRetry: boolean)
   } else if (state.weatherLoading) {
     elements.push(...loadingElements("PEEKING OUTSIDE"));
   } else {
-    const top = state.obs ? "OLD WEATHER" : "NO WEATHER";
+    const top = state.connection ? CONNECTION_LABELS[state.connection] : state.obs ? "OLD WEATHER" : "NO WEATHER";
     const bottom = canRetry ? "Start: retry" : "Turn: forecast";
     elements.push(...frontLines("weather-front", top, "weather-help", bottom));
   }
-  let status = state.message || "Weather unavailable";
+  let status = state.connection ? connectionText(state.connection) : state.message || "Weather unavailable";
   if (incomplete) status = "Scene weather incomplete";
   else if (state.weatherLoading) status = "Checking local weather...";
   rear("place", state.place?.name || APP_NAME, 2);
@@ -153,7 +162,7 @@ function noWeatherScreen(canvas: Canvas, incomplete: boolean, canRetry: boolean)
     rear("retry", "Elapsed", 28);
     elements.push(waitingElement(state.weatherStartedAt));
   } else {
-    rear("retry", sceneName + ". Retries by itself.", 28);
+    rear("retry", state.connection === "wifi" ? RECONNECT_HINT : sceneName + ". Retries by itself.", 28);
   }
   if (state.warningsUnavailable) rear("warning-status", WARNINGS_UNAVAILABLE, 41);
 }

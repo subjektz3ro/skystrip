@@ -16,6 +16,8 @@ import { clearMessage, setMessage } from "./state.ts";
 import type { MessageKind } from "./state.ts";
 import { syncAlert } from "./warnings.ts";
 import { shownMessage } from "../util/errors.ts";
+import { connectionProblem, connectionText } from "./connection.ts";
+import type { ConnectionProblem } from "./connection.ts";
 
 const WEATHER_INTERVAL_MIN = 15;
 const MAX_WEATHER_FAILURES = 5;
@@ -24,9 +26,12 @@ const MAX_ALERT_FAILURES = 4;
 const MANUAL_RETRY_MS = 5000;
 /**
  * What the display says when a ZIP lookup or automatic location fails for a
- * reason it cannot name.
+ * reason it cannot name, the connection being fine.
  */
-const LOCATION_UNAVAILABLE = "Check Wi-Fi; try again";
+const LOCATION_UNAVAILABLE = "Location unavailable; try again";
+
+/** The message kind a location screen reads to put the connection problem on its front. */
+const CONNECTION_KINDS: Record<ConnectionProblem, MessageKind> = { wifi: "no-wifi", internet: "no-internet" };
 
 function searchMessageKind(error: unknown): MessageKind {
   if (!(error instanceof SearchError)) return "search-failed";
@@ -45,8 +50,11 @@ async function search(app: App, valid: StillValid): Promise<void> {
     clearMessage(state);
   } catch (error) {
     if (!valid()) return;
-    setMessage(state, shownMessage(error, searchProblemText("unavailable")), searchMessageKind(error));
     app.logError(error);
+    const problem = await connectionProblem(app, error);
+    if (!valid()) return;
+    if (problem) setMessage(state, connectionText(problem), CONNECTION_KINDS[problem]);
+    else setMessage(state, shownMessage(error, searchProblemText("unavailable")), searchMessageKind(error));
   } finally {
     if (valid()) state.locating = false;
   }
@@ -66,8 +74,11 @@ async function locate(app: App, valid: StillValid, automatic: boolean): Promise<
     clearMessage(state);
   } catch (error) {
     if (!valid()) return;
-    setMessage(state, shownMessage(error, LOCATION_UNAVAILABLE));
     app.logError(error);
+    const problem = await connectionProblem(app, error);
+    if (!valid()) return;
+    if (problem) setMessage(state, connectionText(problem), CONNECTION_KINDS[problem]);
+    else setMessage(state, shownMessage(error, LOCATION_UNAVAILABLE));
   } finally {
     if (valid()) state.locating = false;
   }
@@ -93,14 +104,47 @@ function scheduleWeather(app: App, failed: boolean): void {
   refresh.nextWeather = Date.now() + (failed ? backoff : WEATHER_INTERVAL_MIN) * MINUTE;
 }
 
+/**
+ * Records that the connection kept a poll from its service. Off Wi-Fi, polls
+ * wait and the bar is asked again in a minute.
+ */
+function connectionLost(app: App, problem: ConnectionProblem): void {
+  const { state, refresh } = app;
+  state.connection = problem;
+  refresh.offWifi = problem === "wifi";
+  if (refresh.offWifi) refresh.nextWifiCheck = Date.now() + MINUTE;
+}
+
+/**
+ * Polls again at once. Until the weather poll reports, the scene goes on
+ * naming the problem, rather than flashing NO WEATHER between the two.
+ */
+function resumePolling(app: App): void {
+  const { refresh } = app;
+  refresh.offWifi = false;
+  refresh.nextWeather = Date.now();
+  refresh.nextAlerts = Date.now();
+}
+
 async function alerts(app: App, valid: StillValid, place: Place): Promise<void> {
   let failed = false;
   try {
     const candidates = await fetchAlerts(place, valid);
-    if (valid()) app.alerts.commit(candidates, Date.now());
+    if (valid()) {
+      app.alerts.commit(candidates, Date.now());
+      // A poll got through: the weather can be fetched now, not at its next retry.
+      if (app.state.connection) resumePolling(app);
+    }
   } catch (error) {
     failed = true;
-    if (valid()) app.logError(error);
+    if (valid()) {
+      app.logError(error);
+      // Warnings are polled more often than the weather, so a lost connection
+      // shows sooner. A failure of the warnings service itself says nothing
+      // about the weather.
+      const problem = await connectionProblem(app, error);
+      if (valid() && problem) connectionLost(app, problem);
+    }
   }
   if (!valid()) return;
   // A failed poll keeps the last known alerts; each still expires at its own
@@ -128,6 +172,8 @@ async function weather(app: App, valid: StillValid, place: Place): Promise<void>
       state.simulated = false;
       // The "location saved" confirmation in Settings stays until the wheel moves.
       if (state.messageKind !== "location-saved") clearMessage(state);
+      state.connection = null;
+      app.refresh.offWifi = false;
       if (app.weatherClient.metadata(place).coverage === false) {
         app.alerts.clear();
         state.warningsUnavailable = false;
@@ -138,11 +184,37 @@ async function weather(app: App, valid: StillValid, place: Place): Promise<void>
   } catch (error) {
     failed = true;
     if (valid()) {
-      setMessage(state, timedOut(error) ? "Weather request timed out" : "Weather update unavailable");
       app.logError(error);
+      const problem = await connectionProblem(app, error);
+      if (valid()) weatherFailed(app, problem, error);
     }
   }
   if (valid()) scheduleWeather(app, failed);
+}
+
+/** Says why a weather poll failed: the connection, a timeout, or the weather service. */
+function weatherFailed(app: App, problem: ConnectionProblem | null, error: unknown): void {
+  const { state } = app;
+  if (problem) {
+    connectionLost(app, problem);
+    setMessage(state, connectionText(problem));
+    return;
+  }
+  state.connection = null;
+  setMessage(state, timedOut(error) ? "Weather request timed out" : "Weather service unavailable");
+}
+
+/** Off Wi-Fi: asks the bar again, and polls at once when it is back or cannot say. */
+async function wifiCheck(app: App, valid: StillValid): Promise<void> {
+  let onWifi = true;
+  try {
+    onWifi = await app.onWifi();
+  } catch (error) {
+    if (valid()) app.logError(error);
+  }
+  if (!valid()) return;
+  if (onWifi) resumePolling(app);
+  else app.refresh.nextWifiCheck = Date.now() + MINUTE;
 }
 
 async function foliage(app: App, valid: StillValid, place: Place): Promise<void> {
@@ -196,6 +268,7 @@ const JOBS: Record<Job, JobHandler> = {
       scheduleWeather(app, true);
     },
   },
+  wifi: { run: wifiCheck, abandoned: resumePolling },
 };
 
 export function abandonJob(app: App, job: Job): void {

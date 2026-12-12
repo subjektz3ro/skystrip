@@ -198,7 +198,8 @@ function locationScreens(add: AddScreen): void {
   citySearchScreens(add);
   zipEntryScreens(add);
   add("automatic", { mode: "auto", locating: true });
-  add("automatic-failed", { mode: "auto", message: "Check Wi-Fi; try again" });
+  add("automatic-failed", { mode: "auto", message: "Location unavailable; try again" });
+  add("automatic-no-wifi", { mode: "auto", message: "Bar is not on Wi-Fi", messageKind: "no-wifi" });
   add("confirm", { mode: "confirm", candidate: zeroZipPlace() });
   add("confirm-failed", { mode: "confirm", candidate: zeroZipPlace(), message: "Location could not be saved" });
 }
@@ -223,6 +224,7 @@ function citySearchScreens(add: AddScreen): void {
     ["Enter 2+ letters or postcode", "query-short"],
     ["Search unavailable; try again", "search-failed"],
     ["No matches; try a nearby city", "no-matches"],
+    ["Bar is not on Wi-Fi", "no-wifi"],
   ];
   for (const [message, messageKind] of problems) add(message, { mode: "search", search, message, messageKind });
   for (const [message, messageKind] of problems) {
@@ -237,9 +239,10 @@ function citySearchScreens(add: AddScreen): void {
 /** The ZIP editor on each digit, with each of its problems, and while looking the ZIP up. */
 function zipEntryScreens(add: AddScreen): void {
   for (let digit = 0; digit < 5; digit++) add(`zip-${digit}`, { mode: "zip", digit });
-  for (const message of ["Enter a valid US ZIP", "ZIP not found", "Check Wi-Fi; try again"]) {
+  for (const message of ["Enter a valid US ZIP", "ZIP not found", "Location unavailable; try again"]) {
     add(message, { mode: "zip", message });
   }
+  add("zip-no-wifi", { mode: "zip", message: "Bar is not on Wi-Fi", messageKind: "no-wifi" });
   add("zip-finding", { mode: "zip", locating: true });
 }
 
@@ -272,6 +275,9 @@ function liveSceneScreens(add: AddScreen, base: State): void {
   add("unavailable", { mode: "scene", obs: null, currentWeather: null });
   add("weather-loading", { mode: "scene", obs: null, currentWeather: null, weatherLoading: true });
   add("weather-timeout", { mode: "scene", obs: null, currentWeather: null, message: "Weather request timed out" });
+  add("no-wifi", { mode: "scene", obs: null, currentWeather: null, connection: "wifi" });
+  add("no-internet", { mode: "scene", obs: null, currentWeather: null, connection: "internet" });
+  add("no-wifi-old-scene", { mode: "scene", connection: "wifi" });
   add("old", { mode: "scene", obs: { ...base.obs!, at: NOW - 24 * HOUR }, currentWeather: null });
   add("no-forecast", { mode: "scene", obs: null, readoutUntil: NOW + 1800, readoutLabel: "NO FORECAST" });
   add("loading", { mode: "scene", sceneProgress: { ready: false, building: true, error: false, settled: false } });

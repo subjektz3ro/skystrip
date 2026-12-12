@@ -58,9 +58,10 @@ front of the water and colour it. Elsewhere a second overlay casts each burst's
 colour on what faces the sky: rooflines, treetops, the forest ridge, the lawn or
 meadow. It is half-transparent colour that flares with the burst and fades with
 its embers, shares the show's 80-frame loop, and is created in the same draw.
-Holiday decorations keep their own light: a pumpkin's candle and the string
-lights never dim, while night dims the skin, needles and trunk to 45% of their
-daytime colour.
+Holiday decorations keep their own light in the art: a pumpkin's candle and the
+string lights are drawn lit, while night dims the skin, needles and trunk to 45%
+of their daytime colour. The night's light layer dims them a little more, bulbs
+included (see "Light").
 
 Heat shimmer bends light only along a long path of hot air, so it shows on
 distant things, not on nearby trees and buildings. Only the Lakefront's view
@@ -92,20 +93,72 @@ night. What differs from that is computed.
   which darkens what stands under and beside things. Twilight softens what faces
   the viewer. At night the moon's brightness follows the lunar phase law, so a
   full moon brightens the scene and casts shadows, and a moonless night is
-  darker than today's art.
+  darker than today's art. Bare winter crowns let most of the light through:
+  their shadows are a thin veil, and only the trunks cast solid ones.
+- **Partly cloudy days** keep the steady sunlight of their cloud step.
+  Fair-weather clouds are hundreds of metres across, wider than any scene (25 to
+  86 m), so a cloud's shadow cannot drift across one as a band. It would dim the
+  whole scene for about a minute at a time, and loops that long would take most
+  of the room left under the catalog's 100 MiB limit.
 - **The scene's own lamps, fire and windows** give a second layer, from 4
   degrees below the horizon. Their light falls off with the square of distance,
   stops at whatever stands in the way, and shows only against the light already
   there. Rain wets the ground and the lake's open water reflects each light
-  toward the viewer; a frozen lake reflects nothing.
-- **In fog** the lights glow, in a layer above the fog. Over Skyline and
-  Lakefront, an overcast night's cloud base is lit from below by the city.
-- Light layers sit at `Z.light`, above the scenery and below rain, snow and fog.
-  They leave the scene's lights, the stars and the moon as they are.
+  toward the viewer; a frozen lake reflects nothing. The campfire's light
+  flickers frame by frame with its flames. The TV's light carries the TV picture
+  itself, frame by frame; the House lamp is steady.
+- **The Lakefront's path of light** under the sun or moon is an overlay of its
+  own (`glitter`), drawn above the light. The moon's path is as strong as the
+  moon's light. That light follows the lunar phase law at the moon's four
+  brightness steps, less what cloud stops, times the share of the disc that the
+  towers, the wheel and the horizon leave showing at each of its seven
+  positions: water that looks toward a hidden moon is in the same shadow as the
+  viewer. It is shown on the scale the lamps use, with a full moon's whole disc
+  at the top, and a sparkle less than one display step from the water is left
+  out. Through fog the path is a soft band, drawn at the nearest of four
+  strengths: a band is about five times the size of a path of sparkles. The sun
+  outshines that scale, so its path is the same wherever any of its disc shows.
+- **Rain and snow** shine where the lamps light them: a layer over the falling
+  drops lights the ones the lamps reach, in step with the shared rain or snow.
+- **A lightning strike** lights the scene from the cloud base, stroke by stroke,
+  played with the strike itself. It floods a night and shows less at dusk; by
+  day it adds nothing that can be seen.
+- **The Skyline's headlights** light the road ahead of each car at night, and
+  further on a wet road, as part of the traffic loops. **Fireworks** light the
+  scene in each burst's colour, brighter on snow.
+- **In fog** the lights glow, in a layer above the fog. A low sun in fog lights
+  shafts between the trees. Over Skyline and Lakefront, an overcast night's
+  cloud base is lit from below by the city.
+- Each light draws at a depth above what it lights (`Z` in `scene/layers.ts`):
+  the firmware sorts layers by depth with an unstable sort, so two layers at one
+  depth can draw in either order. From the bottom: the sun, sky or moon's light,
+  the lamps' light, what gives its own light, a strike's light, the traffic and
+  the fireworks' glow, the rain and snow, their lit drops, the fog, its glow and
+  the sun's shafts.
+- What gives its own light keeps its colour. Lit windows, the TV, the bedtime
+  lamp and the campfire are layers of their own, drawn above the sun, sky or
+  moon's light and the lamps' light. Lamps painted into the art (the aircraft
+  beacons, the Lakefront wheel and its sign) and every flame of every campfire
+  are holes in every light layer, by day and by night; at night the windows and
+  the tent are holes too, and the layers leave the sky, its stars and the moon
+  alone. Holiday bulbs and the pumpkin's candle are not, because they are not
+  always there: night dims them with the rest of the decoration.
+- The firmware plays each animation on its own timer and schedules each frame
+  from when the previous one was shown
+  ([animation player](https://github.com/busy-app/busybar-firmware/blob/1.5.1/applications/services/gui/modules/anim_player.c)),
+  so two animations drift apart unless they start together; re-sending one
+  restarts its frames but keeps its timer. Once the lamps are lit the TV plays
+  inside its own light, one animation. The campfire, the rain or snow, the
+  fireworks and a strike are separate animations from their light, so each pair
+  is created in a single draw: when one of a pair changes or appears while the
+  other is already on the bar, the engine creates both anew under new element
+  names, out of sight, while the old pair plays on, and the draw that shows the
+  new pair retires the old one after it.
 - Each light kind is a **block**: its variants fill consecutive sections in
   index order, so `scene/catalog.ts` finds one by calculation
   (`{"d": dims, "o": first}`) and the block adds no lookup table to the script.
-  The old moonlight layers are gone.
+  Identical variants in a bank share their frames. The old moonlight layers are
+  gone.
 
 ## One display request at a time
 
@@ -205,8 +258,9 @@ House window plays its TV animation. Each of those hours has one continuous
 10–20 minute break showing the warm window glow; its start and length depend on
 the local date and hour, so previews, redraws and restarts agree. From 01:00 to
 05:00, while it is dark, a dim bedtime lamp shows instead. All three are catalog
-sections played with their authored colours, timing and opacity. Outside these
-hours the window is part of the ground art.
+sections played with their authored colours, timing and opacity; once the lamps
+are lit, the TV's pixels play inside the TV's light layer. Outside these hours
+the window is part of the ground art.
 
 ## Seasons follow the climate, not only the calendar
 
@@ -300,6 +354,58 @@ A failed or abandoned warning poll sets a rear-screen "Warning updates
 unavailable" message on the scene and the active warning card. Existing warnings
 keep their own deadlines. A successful poll clears the message, as do a change
 of location and confirmed absence of NWS coverage.
+
+## Connection problems are named
+
+When the weather, the warnings or a location lookup fails, SkyStrip says which
+of three things went wrong:
+
+- **The bar is off Wi-Fi.** The scene's front shows NO WI-FI; the rear says "Bar
+  is not on Wi-Fi" and "Reconnect it in the bar's settings".
+- **The bar is on Wi-Fi without internet.** NO INTERNET; "Bar can't reach the
+  internet".
+- **The service failed.** NO WEATHER or OLD WEATHER, as before; "Weather service
+  unavailable" or "Weather request timed out".
+
+Location setup uses the same words, its front showing NO WI-FI or NO INTERNET in
+place of TRY AGAIN or NO LOCATION. While an older reading is still shown, the
+age line on the rear says "No Wi-Fi: weather 15m old" or "No internet: weather
+15m old" instead of "Local weather: 15m ago".
+
+- Off Wi-Fi and on a Wi-Fi without internet, every request fails the same way:
+  the firmware's HTTP library reports a failed name lookup as "DNS error", "DNS
+  send" or "DNS timeout". So after a failure, `app/connection.ts` asks the bar
+  itself: `GET /api/wifi/status` (`display/wifi.ts`) answers with a `state` of
+  `disconnected`, `connected`, `connecting`, `disconnecting` or `reconnecting`.
+  Anything but `connected` is off Wi-Fi; on Wi-Fi, a failed name lookup is the
+  internet, and any other failure the service's. An error written for the
+  display, such as "Enter a US ZIP", is not blamed on the connection, and the
+  bar is not asked about it.
+- The bar's reply also names the network, the bar's address and the signal. Only
+  `state` is read; an error about a refused reply carries its status code, not
+  its text.
+- A bar that cannot say (a refused reply, or firmware without the endpoint)
+  leaves the error to decide, so a failed name lookup reads as no internet.
+- Firmware 1.5.1 stops rejoining once the router turns down one reconnect. In
+  `applications/services/wifi/wifi_backend.c`, an association denial or key
+  failure while reconnecting disconnects for good ("AP credentials were changed,
+  disconnecting"); the same holds in 1.4.1 and in the 1.6.0 release candidate.
+  The three drops logged on one bar in December 2026 all went this way: the
+  Wi-Fi chip stopped hearing the router for a few seconds, and the router
+  refused the first rejoin. The bar then stays offline until someone reconnects
+  it in its settings or the BUSY app. An app cannot: the connect request needs
+  the Wi-Fi password.
+- While the bar is off Wi-Fi, the weather, warnings and tree-history requests
+  wait, and the bar is asked once a minute (the `wifi` job). As soon as it says
+  it is back, or cannot say, the warnings are polled at once, and so is the
+  weather while the scene, report or tutorial is open. The scene goes on naming
+  the problem until the weather poll reports, so it never shows NO WEATHER in
+  between. On a Wi-Fi without internet, polling goes on as after any failure: 1,
+  2, 4, 8, then 15 minutes.
+- A failed warnings poll reports a lost connection too, so at a place the
+  National Weather Service covers, a drop shows within three minutes instead of
+  at the next weather poll. A warnings poll that gets through while a problem is
+  showing has the weather polled at once.
 
 ## Small, infrequent storage writes
 
