@@ -149,7 +149,8 @@ function groundLayers({ art, c, moon, add }: Planning): void {
   }
   art.details?.(c, moon, add);
   if (c.holiday && art.decorations !== undefined) {
-    const variant = [art.decorations, holidayIndex(c.holiday), ambientLight(c.solarElevation)];
+    // A decorated fir carries snow on its boughs once snow lies, as the scene's own trees do.
+    const variant = [art.decorations, holidayIndex(c.holiday), ambientLight(c.solarElevation), c.snow > 0 ? 1 : 0];
     add("holiday", packagedAsset(KIND.holiday, variant), Z.groundProp);
   }
   // Low cloud swallows the tops of tall buildings.

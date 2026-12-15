@@ -11,6 +11,11 @@ export interface Observation {
   at: number;
   tempC: number;
   feelsC: number | null;
+  /**
+   * The forecast model's own word for the weather. The live scene also draws on
+   * the nearest station, so its rear line is worded from the merged reading
+   * (`weather/words.ts`), not from this.
+   */
   description: string;
 }
 
@@ -21,6 +26,7 @@ export interface Hour {
   feelsC?: number | null;
   windKmh: number | null;
   rainChance: number | null;
+  /** The hour in words, as its scene shows it. */
   description: string;
   /** Null when the provider row lacks a field the artwork needs. */
   scene?: SceneWeather | null;

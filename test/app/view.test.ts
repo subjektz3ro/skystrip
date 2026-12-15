@@ -155,6 +155,46 @@ test("a previewed forecast hour is described on the rear display even without a 
   );
 });
 
+/** The rear's weather line when the model calls the sky `coded` and the scene draws `drawn`. */
+function rearWords(coded: string, drawn: Parameters<typeof sceneWeather>[0]): string {
+  const { rear } = sceneScreen((state) => {
+    state.obs = { at: NOW, tempC: 7, feelsC: 4, description: coded };
+    state.currentWeather = sceneWeather({ temp_c: 7, ...drawn });
+  });
+  return rear.find((text) => text.startsWith("45F ")) ?? "";
+}
+
+test("the rear names the sky the scene draws, whatever the forecast model calls it", () => {
+  assert.equal(rearWords("Overcast", { cloud_frac: 0.2 }), "45F Partly cloudy");
+  assert.equal(rearWords("Clear", { cloud_frac: 1 }), "45F Overcast");
+});
+
+test("rain, fog and smoke that only the station reports are named on the rear", () => {
+  assert.equal(rearWords("Overcast", { cloud_frac: 1, rain: true }), "45F Rain");
+  assert.equal(rearWords("Clear", { fog: true }), "45F Fog");
+  assert.equal(rearWords("Clear", { obscuration: "smoke" }), "45F Smoke");
+});
+
+test("freezing rain keeps its name on the rear while the scene shows rain", () => {
+  assert.equal(rearWords("Freezing rain", { cloud_frac: 1, rain: true }), "45F Freezing rain");
+  assert.equal(rearWords("Freezing rain", { cloud_frac: 1 }), "45F Overcast", "the station reports none falling");
+});
+
+test("a previewed forecast hour keeps its own words on the rear", () => {
+  const { rear } = sceneScreen((state) => {
+    state.currentWeather = sceneWeather({ cloud_frac: 0 });
+    state.forecast = {
+      start: NOW + HOUR,
+      end: NOW + 2 * HOUR,
+      tempC: 2,
+      windKmh: 20,
+      rainChance: 80,
+      description: "Rain",
+    };
+  });
+  assert.ok(rear.includes("36F Rain"), rear.join(" | "));
+});
+
 /**
  * Every fixture screen that declares a stable layout, by that layout, with its
  * text blanked out.

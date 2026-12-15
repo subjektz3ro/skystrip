@@ -137,8 +137,17 @@ test("the light already there sets how much the lamps show", () => {
   assert.equal(lamps(at("lakefront", NIGHT, { cloud_frac: 1 })), asset("lwe", [0, 6, 0, 0]));
 });
 
-test("rain puts the campfire out and wets the ground", () => {
-  assert.equal(lamps(at("forest", NIGHT, { rain: true, rain_tier: 1, cloud_frac: 1 })), asset("lfe", [0, 3, 0, 1]));
+test("heavy rain puts the campfire out and wets the ground", () => {
+  assert.equal(lamps(at("forest", NIGHT, { rain: true, rain_tier: 2, cloud_frac: 1 })), asset("lfe", [0, 3, 0, 1]));
+});
+
+test("lighter rain wets the ground under a campfire that still burns", () => {
+  assert.equal(lamps(at("forest", NIGHT, { rain: true, rain_tier: 1, cloud_frac: 1 })), asset("lfe", [1, 3, 0, 1]));
+});
+
+test("the campfire lights the snow while snow falls", () => {
+  const snowfall = { snow: true, snow_depth_m: 0.12, cloud_frac: 1 };
+  assert.equal(lamps(at("forest", NIGHT, snowfall)), asset("lfe", [1, 3, 1, 0]));
 });
 
 test("the House window and the holidays are the House's sources", () => {

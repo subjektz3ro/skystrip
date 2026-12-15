@@ -19,6 +19,7 @@ import type { Asset } from "../../shared/scene/catalog.ts";
 import { WeatherClient } from "../../shared/weather/client.ts";
 import type { LiveWeather } from "../../shared/weather/client.ts";
 import { DisplayChannel, LEASE_SECONDS } from "../../shared/display/channel.ts";
+import type { BarWifi } from "../../shared/display/wifi.ts";
 import { HOUR } from "../../shared/util/time.ts";
 import type { SceneInput, SceneWeather } from "../../shared/model/scene.ts";
 import { fakeClock } from "./clock.ts";
@@ -338,18 +339,22 @@ function fakeServices(t: TestContext) {
   };
 }
 
-/** What the bar says when asked whether it is on Wi-Fi: "fail" when it cannot say. */
-type WifiAnswer = boolean | "fail" | Promise<boolean>;
+/**
+ * What the bar says about its Wi-Fi: on (true), off (false), still joining, or
+ * "fail" when it cannot say.
+ */
+type WifiAnswer = boolean | "joining" | "fail" | Promise<boolean>;
 
-/** The bar's answer to whether it is on Wi-Fi: yes, unless a test says otherwise. */
+/** The bar's answer about its Wi-Fi: on, unless a test says otherwise. */
 function fakeWifi() {
   let answer: WifiAnswer = true;
   let asks = 0;
   return {
-    async onWifi(): Promise<boolean> {
+    async wifi(): Promise<BarWifi> {
       asks++;
       if (answer === "fail") throw new Error("Wi-Fi status unavailable (503)");
-      return answer;
+      if (answer === "joining") return "joining";
+      return (await answer) ? "on" : "off";
     },
     set(value: WifiAnswer) {
       answer = value;
@@ -398,7 +403,7 @@ export function appHarness(t: TestContext, options: AppHarnessOptions = {}) {
         engine: engine.build,
         weatherClient: () => services.client,
         locations: () => new LocationClient(),
-        onWifi: wifi.onWifi,
+        wifi: wifi.wifi,
       });
       await settle();
     },
@@ -445,11 +450,11 @@ export function appHarness(t: TestContext, options: AppHarnessOptions = {}) {
     /** Sets the live conditions the next weather poll reports, over the fair default. */
     setConditions: services.setConditions,
     /**
-     * What the bar answers when asked whether it is on Wi-Fi: on Wi-Fi by
-     * default, "fail" when it cannot say, or a promise a test settles later.
+     * What the bar answers about its Wi-Fi: on by default, false for off,
+     * "joining", "fail" when it cannot say, or a promise a test settles later.
      */
     setWifi: wifi.set,
-    /** How many times the app has asked the bar whether it is on Wi-Fi. */
+    /** How many times the app has asked the bar about its Wi-Fi. */
     wifiChecks: wifi.asks,
 
     /**

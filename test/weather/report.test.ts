@@ -270,7 +270,7 @@ for (const [zone, offset] of FRACTIONAL_ZONES) {
       { at: now, zone, offset, preferences: { ...DEFAULT_PREFERENCES, clock: "24" } },
     );
     assert.equal(page.heading, "REST OF TODAY");
-    assert.ok(page.lines.includes("Through local midnight"));
+    assert.ok(page.lines.includes("Through midnight"), page.lines.join(" | "));
   });
 }
 
@@ -332,6 +332,12 @@ test("the current report gives temperature, what is in the air and the wind, in 
   const { obs, weather } = smokyReading();
   const report = currentReport(obs, weather, DEFAULT_PREFERENCES, NOW)!;
   assert.equal(report.summary, "NOW: 50F, feels 46F. Smoke. Wind W 10 mph.");
+});
+
+test("the current report calls freezing rain by its name", () => {
+  const obs = { at: NOW, tempC: -1, feelsC: -5, description: "Freezing rain" };
+  const report = currentReport(obs, sceneWeather({ temp_c: -1, cloud_frac: 1, rain: true }), DEFAULT_PREFERENCES, NOW)!;
+  assert.equal(report.description, "Freezing rain");
 });
 
 test("with metric units the current report gives wind in km/h", () => {

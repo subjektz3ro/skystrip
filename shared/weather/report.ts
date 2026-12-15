@@ -12,6 +12,7 @@ import { temperature, windSpeed } from "../model/units.ts";
 import type { Preferences } from "../model/preferences.ts";
 import { CLOUD_COVER } from "../model/scene.ts";
 import type { SceneWeather } from "../model/scene.ts";
+import { skyWords } from "./words.ts";
 
 export interface ReportPage {
   /** Weather identity above the front summary; unknown when the page has no usable data. */
@@ -68,19 +69,6 @@ function outlookIcon(rows: SceneHour[]): WeatherIcon {
   return WEATHER_ICONS[rank];
 }
 
-function skyDescription(weather: SceneWeather): string {
-  if (weather.thunder) return "Thunderstorms";
-  if (weather.rain && weather.snow) return "Rain and snow";
-  if (weather.snow) return "Snow";
-  if (weather.rain) return "Rain";
-  if (weather.fog) return "Fog";
-  if (weather.obscuration) return weather.obscuration[0].toUpperCase() + weather.obscuration.slice(1);
-  if (weather.cloud_frac >= CLOUD_COVER.overcast) return "Overcast";
-  if (weather.cloud_frac >= CLOUD_COVER.mostly) return "Mostly cloudy";
-  if (weather.cloud_frac > CLOUD_COVER.some) return "Partly cloudy";
-  return "Clear";
-}
-
 /** Current conditions in words, or null without a fresh reading. */
 export function currentReport(
   obs: Observation | null,
@@ -89,7 +77,7 @@ export function currentReport(
   now: number,
 ) {
   if (!freshObservation(obs, now) || !weather) return null;
-  const description = skyDescription(weather);
+  const description = skyWords(weather, obs.description);
   const temp = temperature(weather.temp_c, preferences.units);
   const feelsTemp = obs.feelsC === null ? "" : temperature(obs.feelsC, preferences.units);
   const direction = weather.wind_dir === null ? "" : COMPASS[Math.round(weather.wind_dir / 45) % 8] + " ";
@@ -207,7 +195,7 @@ export function todayReport(input: Omit<ReportInput, "obs" | "weather">): Report
   if (!complete) lines.push("Later hours unavailable");
   else if (wet.more) lines.push("More changes: turn wheel");
   else if (wet.windows) lines.push("Percent = peak hourly chance");
-  else lines.push("Through local midnight");
+  else lines.push("Through midnight");
   return {
     icon: outlookIcon(rows),
     heading,

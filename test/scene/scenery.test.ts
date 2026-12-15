@@ -7,6 +7,7 @@ import details from "../../shared/data/detail-banks.json" with { type: "json" };
 import type { DemoPreset } from "../../shared/scene/demo.ts";
 import { Z } from "../../shared/scene/layers.ts";
 import { packagedAsset } from "../../shared/scene/catalog.ts";
+import { conditions } from "../../shared/scene/conditions.ts";
 import { planScene } from "../../shared/scene/plan.ts";
 import { SCENES } from "../../shared/scene/scenes.ts";
 import type { SceneInput, SceneName } from "../../shared/model/scene.ts";
@@ -32,11 +33,11 @@ import {
 // satisfies the same schedule.
 const TELEVISION = {
   id: "layer-window",
-  path: "appmeta/scenes/s99af13219d9c8808/00/067.anim",
-  section: "00",
+  path: "appmeta/scenes/s97375a3964b19057/00/068.anim",
+  section: "02",
   z: Z.ownLight,
 };
-const BEDTIME_LAMP = { ...TELEVISION, path: "appmeta/scenes/s99af13219d9c8808/00/004.anim", section: "39" };
+const BEDTIME_LAMP = { ...TELEVISION, path: "appmeta/scenes/s97375a3964b19057/00/004.anim", section: "39" };
 /** The TV playing inside its own light, once the lamps are lit (the light's sources 3 to 5). */
 const TV_IN_ITS_LIGHT = "the TV, inside its light";
 
@@ -104,13 +105,28 @@ test("once the lamps are lit the TV plays inside its own light, so the two never
   assert.equal(planned(dusk, "lamplight"), undefined);
 });
 
-test("the snowman is built once the snow lies 8 cm deep", () => {
+// A whole coat is too little snow to roll a snowman from: the coat is drawn from
+// 3 cm, the snowman only from 8 cm.
+test("the snowman takes 8 cm of snow to build: a yard covered from 3 cm has none", () => {
   const snowman = (snow_depth_m: number) => has(sceneInput({ scene: "house", weather: { snow_depth_m } }), "snowman");
   assert.ok(!snowman(0), "no snow");
-  assert.ok(!snowman(0.05), "a dusting is not enough");
+  assert.ok(!snowman(0.02), "a dusting");
+  assert.ok(!snowman(0.03), "3 cm covers the ground and builds nothing");
   assert.ok(!snowman(0.079), "just under 8 cm");
   assert.ok(snowman(0.08), "8 cm");
   assert.ok(snowman(0.4), "deep snow");
+});
+
+// The snowman is drawn in the settled snow's own colour, so it needs the whole coat under it.
+test("the least snow that builds a snowman is drawn as a whole coat, not a dusting", () => {
+  const least = sceneInput({ scene: "house", weather: { snow_depth_m: 0.08 } });
+  assert.ok(has(least, "snowman"));
+  assert.ok(conditions(least).snow >= 2, "the yard is covered under it");
+});
+
+test("settled snow is drawn as a dusting from 1 cm, whole from 3 cm and drifted from 25 cm", () => {
+  const step = (snow_depth_m: number) => conditions(sceneInput({ scene: "house", weather: { snow_depth_m } })).snow;
+  assert.deepEqual([0, 0.009, 0.01, 0.029, 0.03, 0.07, 0.249, 0.25, 2].map(step), [0, 0, 1, 1, 2, 2, 2, 3, 3]);
 });
 
 test("the snowman stands in the house's yard in deep snow, and in no other scene", () => {
@@ -134,13 +150,20 @@ test("the campfire belongs to the forest alone", () => {
 
 // --- Forest ---
 
-test("rain, snow and thunder put the campfire out", () => {
-  for (const scene of ["house", "forest", "skyline"] as const) {
-    const input = { ...halloweenNight(), scene };
-    for (const kind of ["rain", "snow", "thunder"] as const) {
-      assert.equal(has(withWeather(input, { [kind]: true }), "campfire"), false, `${scene} in ${kind}`);
-    }
-  }
+/** The forest on Halloween night, with single weather fields replaced. */
+const forestNight = (weather: Partial<SceneInput["weather"]>) =>
+  withWeather({ ...halloweenNight(), scene: "forest" }, weather);
+
+test("the campfire keeps burning in falling snow and in light or moderate rain", () => {
+  assert.ok(has(forestNight({ snow: true }), "campfire"), "falling snow");
+  assert.ok(has(forestNight({ rain: true, rain_tier: 0 }), "campfire"), "light rain");
+  assert.ok(has(forestNight({ rain: true, rain_tier: 1 }), "campfire"), "moderate rain");
+});
+
+test("heavy rain and thunderstorms put the campfire out", () => {
+  assert.ok(!has(forestNight({ rain: true, rain_tier: 2 }), "campfire"), "heavy rain");
+  assert.ok(!has(forestNight({ thunder: true }), "campfire"), "a thunderstorm");
+  assert.ok(!has(forestNight({ thunder: true, snow: true }), "campfire"), "thundersnow");
 });
 
 test("the campfire is not lit by day", () => {
@@ -213,8 +236,44 @@ test("the forest's decorations follow the light", () => {
   );
 });
 
+/** A scene's Christmas decoration with snow lying `snow_depth_m` deep. */
+const christmasDecoration = (scene: SceneName, snow_depth_m: number) =>
+  layer(
+    inputFor("CHRISTMAS", scene, { weather: { cloud_frac: 0.8, snow: true, snow_depth_m, temp_c: -3 } }),
+    "holiday",
+  );
+
+test("the Grove's and the Lakefront's Christmas fir carries snow once snow lies", () => {
+  for (const scene of ["grove", "lakefront"] as const) {
+    assert.notEqual(christmasDecoration(scene, 0.12), christmasDecoration(scene, 0), scene);
+    assert.equal(christmasDecoration(scene, 0.4), christmasDecoration(scene, 0.02), "one snowy fir, at any depth");
+  }
+});
+
+test("the forest's lights hang on a pine that carries its own snow, so they are the same on bare ground", () => {
+  assert.equal(christmasDecoration("forest", 0.12), christmasDecoration("forest", 0));
+});
+
 test("the house roof is lit differently for Christmas and for Halloween", () => {
   assert.notEqual(layer(inputFor("CHRISTMAS", "house"), "roof"), layer(inputFor("HALLOWEEN", "house"), "roof"));
+});
+
+test("the House's holiday bulbs are their own light: no light on the scene is drawn over them", () => {
+  for (const title of ["CHRISTMAS", "HALLOWEEN"]) {
+    const input = inputFor(title, "house");
+    const bulbs = planned(input, "roof");
+    assert.ok(bulbs, title);
+    assert.equal(bulbs.z, Z.ownLight, title);
+    // Both presets are nights, so the scene has a night light and the lamps'
+    // light: each would dim a bulb.
+    for (const light of ["light", "lamplight"]) {
+      const over = planned(input, light);
+      assert.ok(over && over.z < bulbs.z, `${title}: ${light}`);
+    }
+    // By day too, when the sun's light is the layer that would cover them.
+    const day = inputFor(title, "house", { hour: 13, sun: 40 });
+    assert.ok(planned(day, "light")!.z < planned(day, "roof")!.z, `${title} by day`);
+  }
 });
 
 // --- Skyline ---
@@ -338,7 +397,7 @@ const WINDS = [
   { wind_kmh: 12, wind_dir: 270 },
   { wind_kmh: 40, wind_dir: null },
 ];
-const SNOW_DEPTHS = [0, 0.03, 0.12, 0.4];
+const SNOW_DEPTHS = [0, 0.02, 0.12, 0.4];
 
 type Recipe = "grove" | "lakefront";
 
@@ -594,7 +653,7 @@ test("growth layers select independent light, wind, snow, scene and stage varian
           [12, 90],
           [12, 270],
         ]) {
-          for (const snow_depth_m of [0, 0.03, 0.12, 0.4]) {
+          for (const snow_depth_m of [0, 0.02, 0.12, 0.4]) {
             const overlay = planned(
               sceneInput({
                 scene,

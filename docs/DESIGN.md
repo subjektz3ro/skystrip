@@ -61,7 +61,11 @@ its embers, shares the show's 80-frame loop, and is created in the same draw.
 Holiday decorations keep their own light in the art: a pumpkin's candle and the
 string lights are drawn lit, while night dims the skin, needles and trunk to 45%
 of their daytime colour. The night's light layer dims them a little more, bulbs
-included (see "Light").
+included (see "Light"), except the House's bulbs, which are drawn above it. At
+Christmas a string outlines the House, from the foot of one wall over the roof
+to the foot of the other, and one hangs in each of the yard's two trees:
+nineteen bulbs, one at every second place along each string. At Halloween four
+hang along the roof line.
 
 Heat shimmer bends light only along a long path of hot air, so it shows on
 distant things, not on nearby trees and buildings. Only the Lakefront's view
@@ -91,10 +95,11 @@ night. What differs from that is computed.
   sun gets low, faces turned to the viewer are in shade, and roofs, treetops and
   backlit leaves catch the light. Under overcast only the sky's light is left,
   which darkens what stands under and beside things. Twilight softens what faces
-  the viewer. At night the moon's brightness follows the lunar phase law, so a
-  full moon brightens the scene and casts shadows, and a moonless night is
-  darker than today's art. Bare winter crowns let most of the light through:
-  their shadows are a thin veil, and only the trunks cast solid ones.
+  the viewer. At night the light comes from where the moon is drawn, and its
+  brightness follows the lunar phase law, so a full moon brightens the scene and
+  casts shadows, and a moonless night is darker than today's art. Bare winter
+  crowns let most of the light through: their shadows are a thin veil, and only
+  the trunks cast solid ones.
 - **Partly cloudy days** keep the steady sunlight of their cloud step.
   Fair-weather clouds are hundreds of metres across, wider than any scene (25 to
   86 m), so a cloud's shadow cannot drift across one as a band. It would dim the
@@ -107,6 +112,12 @@ night. What differs from that is computed.
   toward the viewer; a frozen lake reflects nothing. The campfire's light
   flickers frame by frame with its flames. The TV's light carries the TV picture
   itself, frame by frame; the House lamp is steady.
+- **The Forest's fire and tent on snow** are told apart. Snow throws back about
+  seven times the light the forest floor does, so beside the fire the eye is
+  adapted to the firelight on the snow, not to the dark beyond it: the glow
+  fades within about two metres. The tent, lit from inside by a lantern, throws
+  about a twentieth of the light the campfire does, and lights only the snow at
+  its foot.
 - **The Lakefront's path of light** under the sun or moon is an overlay of its
   own (`glitter`), drawn above the light. The moon's path is as strong as the
   moon's light. That light follows the lunar phase law at the moon's four
@@ -127,8 +138,9 @@ night. What differs from that is computed.
   further on a wet road, as part of the traffic loops. **Fireworks** light the
   scene in each burst's colour, brighter on snow.
 - **In fog** the lights glow, in a layer above the fog. A low sun in fog lights
-  shafts between the trees. Over Skyline and Lakefront, an overcast night's
-  cloud base is lit from below by the city.
+  shafts between the trees, fanning out from where the sun is drawn. Over
+  Skyline and Lakefront, an overcast night's cloud base is lit from below by the
+  city.
 - Each light draws at a depth above what it lights (`Z` in `scene/layers.ts`):
   the firmware sorts layers by depth with an unstable sort, so two layers at one
   depth can draw in either order. From the bottom: the sun, sky or moon's light,
@@ -136,13 +148,14 @@ night. What differs from that is computed.
   the fireworks' glow, the rain and snow, their lit drops, the fog, its glow and
   the sun's shafts.
 - What gives its own light keeps its colour. Lit windows, the TV, the bedtime
-  lamp and the campfire are layers of their own, drawn above the sun, sky or
-  moon's light and the lamps' light. Lamps painted into the art (the aircraft
-  beacons, the Lakefront wheel and its sign) and every flame of every campfire
-  are holes in every light layer, by day and by night; at night the windows and
-  the tent are holes too, and the layers leave the sky, its stars and the moon
-  alone. Holiday bulbs and the pumpkin's candle are not, because they are not
-  always there: night dims them with the rest of the decoration.
+  lamp, the campfire and the House's holiday bulbs are layers of their own,
+  drawn above the sun, sky or moon's light and the lamps' light. Lamps painted
+  into the art (the aircraft beacons, the Lakefront wheel and its sign) and
+  every flame of every campfire are holes in every light layer, by day and by
+  night; at night the windows and the tent are holes too, and the layers leave
+  the sky, its stars and the moon alone. The other scenes' holiday bulbs and the
+  pumpkin's candle are not, because they are not always there: night dims them
+  with the rest of the decoration.
 - The firmware plays each animation on its own timer and schedules each frame
   from when the previous one was shown
   ([animation player](https://github.com/busy-app/busybar-firmware/blob/1.5.1/applications/services/gui/modules/anim_player.c)),
@@ -307,13 +320,24 @@ changing a tree within 24 hours. Fixed demos keep their authored seasons and
 need no history request.
 
 Snow is never seasonal: falling snow comes from the weather code, and snow on
-the ground and branches from the reported snow depth. Settled snow glistens: on
-each snowy surface one mark, two in deep snow, flares into a small cross of
-light once per eight-second loop. The flares are part of the snowy ground art,
-so they cost no draws or timers, and their arms are half-transparent white that
-brightens whatever lies beneath. They show in any weather: every weather style
-shares one snowy ground, and splitting it by weather would add about 12 KB to
-the bundled catalog index, more than the script limit allows.
+the ground and branches from the reported snow depth. Settled snow lies on the
+ground and on what faces the sky: a roof's line, each tier of a pine's boughs, a
+tent's ridge, the upper side of a bare limb, a flat roof in the city. The depth
+decides how much of it there is. From 1 cm it is a thin coat that the ground
+shows through, from 3 cm the coat is whole, and from 25 cm it has drifted a row
+higher on open ground and sits thicker on flat tops. The House's snowman takes
+more snow than a whole coat to build: it stands from 8 cm. Open water takes
+none, and a street's snow is driven grey. The snow is drawn in the scene's
+light: by night it keeps the share of its daytime level that the ground keeps,
+and the light layers brighten it under the moon and beside a fire or a window.
+Each scene's art names its own snowy surfaces, so snow on a pine's crown moves
+with the crown in a wind. Settled snow glistens: on each snowy surface one mark,
+two in deep snow, flares into a small cross of light once per eight-second loop.
+The flares are part of the snowy ground art, so they cost no draws or timers,
+and their arms are half-transparent white that brightens whatever lies beneath.
+They show in any weather: every weather style shares one snowy ground, and
+splitting it by weather would add about 12 KB to the bundled catalog index, more
+than the script limit allows.
 
 The same daily history freezes the Lakefront's lake. When each of the last seven
 complete days averaged below 0 °C and the week -5 °C or colder, an ice sheet
@@ -341,6 +365,12 @@ never freeze. Demo presets with a day mean of -5 °C or colder show it.
   not.
 - The forecast model and the nearest weather station expire independently after
   two hours. A stale reading is shown as missing, never as clear sky.
+- The rear's words for the weather come from the readings the scene is drawn
+  from (`weather/words.ts`): the live scene's from the model and the station
+  together, a forecast hour's from its own row. The model's weather code does
+  not word them. Its cloud bands are not the scene's: it says overcast from 80%
+  cloud, where the scene still shows the sun or moon, and it knows nothing of
+  what the station reports. The code only tells freezing rain from rain.
 - The forecast preview stops at the first missing or duplicated hour instead of
   skipping over it.
 - Local time comes from bundled IANA transition tables
@@ -358,29 +388,37 @@ of location and confirmed absence of NWS coverage.
 ## Connection problems are named
 
 When the weather, the warnings or a location lookup fails, SkyStrip says which
-of three things went wrong:
+of four things went wrong:
 
 - **The bar is off Wi-Fi.** The scene's front shows NO WI-FI; the rear says "Bar
   is not on Wi-Fi" and "Reconnect it in the bar's settings".
+- **The bar is joining Wi-Fi.** JOINING WI-FI; "Bar is joining Wi-Fi". This is
+  the bar's first minute after a restart, and the seconds after a short drop.
 - **The bar is on Wi-Fi without internet.** NO INTERNET; "Bar can't reach the
-  internet".
+  internet". After ten minutes of it the rear adds "Restarting the bar may fix
+  it".
 - **The service failed.** NO WEATHER or OLD WEATHER, as before; "Weather service
   unavailable" or "Weather request timed out".
 
-Location setup uses the same words, its front showing NO WI-FI or NO INTERNET in
-place of TRY AGAIN or NO LOCATION. While an older reading is still shown, the
-age line on the rear says "No Wi-Fi: weather 15m old" or "No internet: weather
-15m old" instead of "Local weather: 15m ago".
+Location setup uses the same words, its front showing NO WI-FI, JOINING WI-FI or
+NO INTERNET in place of TRY AGAIN or NO LOCATION. While an older reading is
+still shown, the age line on the rear says "No Wi-Fi: weather 15m old", "Joining
+Wi-Fi: weather 15m old" or "No internet: weather 15m old" instead of "Local
+weather: 15m ago".
 
 - Off Wi-Fi and on a Wi-Fi without internet, every request fails the same way:
   the firmware's HTTP library reports a failed name lookup as "DNS error", "DNS
   send" or "DNS timeout". So after a failure, `app/connection.ts` asks the bar
   itself: `GET /api/wifi/status` (`display/wifi.ts`) answers with a `state` of
   `disconnected`, `connected`, `connecting`, `disconnecting` or `reconnecting`.
-  Anything but `connected` is off Wi-Fi; on Wi-Fi, a failed name lookup is the
-  internet, and any other failure the service's. An error written for the
-  display, such as "Enter a US ZIP", is not blamed on the connection, and the
-  bar is not asked about it.
+  `connecting` and `reconnecting` are joining, and `disconnected` and
+  `disconnecting` are off Wi-Fi; on Wi-Fi, a failed name lookup is the internet,
+  and any other failure the service's. An error written for the display, such as
+  "Enter a US ZIP", is not blamed on the connection, and the bar is not asked
+  about it.
+- The app's first poll goes out before a restarted bar has joined its network.
+  Read as off Wi-Fi and asked again a minute later, one bar showed NO WI-FI
+  until 93 seconds after a restart, though it was on Wi-Fi by the 39th.
 - The bar's reply also names the network, the bar's address and the signal. Only
   `state` is read; an error about a refused reply carries its status code, not
   its text.
@@ -395,13 +433,27 @@ age line on the rear says "No Wi-Fi: weather 15m old" or "No internet: weather
   refused the first rejoin. The bar then stays offline until someone reconnects
   it in its settings or the BUSY app. An app cannot: the connect request needs
   the Wi-Fi password.
-- While the bar is off Wi-Fi, the weather, warnings and tree-history requests
-  wait, and the bar is asked once a minute (the `wifi` job). As soon as it says
-  it is back, or cannot say, the warnings are polled at once, and so is the
-  weather while the scene, report or tutorial is open. The scene goes on naming
-  the problem until the weather poll reports, so it never shows NO WEATHER in
-  between. On a Wi-Fi without internet, polling goes on as after any failure: 1,
-  2, 4, 8, then 15 minutes.
+- While the bar is off Wi-Fi or joining, the weather, warnings and tree-history
+  requests wait, and the bar is asked instead (the `wifi` job): once a minute
+  off Wi-Fi, and every 5 seconds while it is joining, for the first minute of
+  that. The scene names what the bar says at each asking, so a bar that gives up
+  joining reads as off Wi-Fi. As soon as it says it is on, or cannot say, the
+  warnings are polled at once, and so is the weather while the scene, report or
+  tutorial is open. The scene goes on naming the problem until the weather poll
+  reports, so it never shows NO WEATHER in between. On a Wi-Fi without internet,
+  polling goes on as after any failure: 1, 2, 4, 8, then 15 minutes.
+- Firmware 1.5.1 can stay on Wi-Fi and still fail every name lookup. Its main
+  processor has 32 UDP sockets, and `targets/f21/mongoose/mongoose_dns.c`
+  retires a connection manager's resolver with `mg_close_conn`, which frees the
+  connection without closing its socket; the cloud service does this to its
+  long-lived manager whenever Wi-Fi comes back
+  (`applications/services/mqtt/mqtt_api.c`). One bar in December 2026 had all 32
+  in use 16 hours after a restart, 24 of them such leftovers, with 915 refused
+  requests for another: the weather, the cloud link and the USB address service
+  were all down, the bar still answered on its network, and only a restart
+  recovered it. The same lines are in the 1.6.2 release candidate. An app cannot
+  tell this from a network without internet, so the rear suggests a restart only
+  once NO INTERNET has lasted ten minutes.
 - A failed warnings poll reports a lost connection too, so at a place the
   National Weather Service covers, a drop shows within three minutes instead of
   at the next weather poll. A warnings poll that gets through while a problem is

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The bar's own answer to whether it is on Wi-Fi: one request to its web
-// server, read whole, of which only the state is kept.
+// The bar's own answer about its Wi-Fi: one request to its web server, read
+// whole, of which only the state is kept, as on, joining or off.
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { TestContext } from "node:test";
-import { barOnWifi } from "../../shared/display/wifi.ts";
+import { barWifi } from "../../shared/display/wifi.ts";
 
 Object.assign(globalThis, { __BUSY_ADDR__: "bar.test" });
 
@@ -20,24 +20,24 @@ function answering(t: TestContext, reply: () => Response): string[] {
   return urls;
 }
 
-test("the bar answers connected only when it is on Wi-Fi", async (t) => {
+test("the bar's state reads as on, joining or off", async (t) => {
   let state = "connected";
   const urls = answering(t, () => Response.json({ state, ssid: "Home", rssi: -60 }));
-  assert.equal(await barOnWifi(), true);
+  assert.equal(await barWifi(), "on");
   assert.deepEqual(urls, [STATUS_URL]);
-  for (state of ["disconnected", "connecting", "disconnecting", "reconnecting"]) {
-    assert.equal(await barOnWifi(), false, state);
-  }
+  // A bar that is joining at startup, or rejoining after a drop, is on its way.
+  for (state of ["connecting", "reconnecting"]) assert.equal(await barWifi(), "joining", state);
+  for (state of ["disconnected", "disconnecting"]) assert.equal(await barWifi(), "off", state);
 });
 
 test("a refused or unreadable answer throws, without the reply's text", async (t) => {
   let reply = new Response('{"error":"Wi-Fi operation failed","ssid":"Home"}', { status: 503 });
   answering(t, () => reply);
-  await assert.rejects(barOnWifi(), { message: "Wi-Fi status unavailable (503)" });
+  await assert.rejects(barWifi(), { message: "Wi-Fi status unavailable (503)" });
   reply = new Response("Not found", { status: 404 });
-  await assert.rejects(barOnWifi(), { message: "Wi-Fi status unavailable (404)" });
+  await assert.rejects(barWifi(), { message: "Wi-Fi status unavailable (404)" });
   for (const body of ["{}", "not json", '{"state":3}']) {
     reply = new Response(body);
-    await assert.rejects(barOnWifi(), { message: "Wi-Fi status unavailable" }, body);
+    await assert.rejects(barWifi(), { message: "Wi-Fi status unavailable" }, body);
   }
 });

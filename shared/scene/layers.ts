@@ -44,7 +44,7 @@ export const KIND = {
   rainbow: "rainbow",
   owl: "owl",
   snowman: "snowman",
-  /** Decorations for the scenes whose own art has none: by scene, holiday and light. */
+  /** Decorations for the scenes whose own art has none: by scene, holiday, light and lying snow. */
   holiday: "holiday",
   aircraft: "aircraft",
   cloudDeck: "deck",

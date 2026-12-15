@@ -23,13 +23,30 @@ const MOON_BEHIND_WHEEL = [2, 3];
 
 /** Wind off the lake from which waves break over the seawall. */
 const SPRAY_KMH = 30;
-/** The snow-depth step (0 none to 3 deep) from which someone has built a snowman. */
-const SNOWMAN_FROM_SNOW = 2;
+/**
+ * The settled snow, in metres, from which someone has built a snowman. The
+ * ground is drawn covered from 3 cm, which is too little to roll one from.
+ */
+const SNOWMAN_FROM_M = 0.08;
+/** The rain step (0 light, 1 moderate, 2 heavy) from which rain puts the campfire out. */
+const FIRE_OUT_RAIN_TIER = 2;
+
+/**
+ * Whether the Forest's campfire burns: from dusk, in any weather but heavy rain
+ * or a thunderstorm. Falling snow and lighter rain do not put a fire out.
+ */
+function campfireBurns(c: Conditions): boolean {
+  const { rain, rain_tier, thunder } = c.weather;
+  return c.elevation < LAMPS_BELOW && !thunder && !(rain && Math.round(rain_tier) >= FIRE_OUT_RAIN_TIER);
+}
 
 function houseLayers(c: Conditions, add: Add): void {
   const { holiday, style, light, snow, window } = c;
   if (holiday) {
-    add("roof", packagedAsset(KIND.roofLights, [style, light, holidayIndex(holiday)]), Z.ground);
+    // The holiday's bulbs, on the house and at Christmas in the yard's trees.
+    // They are their own light: under the light layers the night dimmed every
+    // bulb but the warm white ones.
+    add("roof", packagedAsset(KIND.roofLights, [style, light, holidayIndex(holiday)]), Z.ownLight);
   }
   add(
     "yard",
@@ -37,7 +54,7 @@ function houseLayers(c: Conditions, add: Add): void {
     Z.groundDetail,
   );
   if (holiday === "halloween") add("pumpkin", packagedAsset(KIND.pumpkin, [style, light]), Z.groundProp);
-  if (snow >= SNOWMAN_FROM_SNOW) {
+  if (c.weather.snow_depth_m >= SNOWMAN_FROM_M) {
     add("snowman", packagedAsset(KIND.snowman, [ambientLight(c.solarElevation)]), Z.groundProp);
   }
   // A TV break shows the ground art's warm windows; the dim lamp is used
@@ -65,8 +82,8 @@ function forestLayers(c: Conditions, add: Add): void {
     packagedAsset(KIND.forest, [c.style, c.light, c.growth === YOUNG_LEAF ? 0 : c.season, sway, c.snow]),
     Z.ground,
   );
-  // The campfire burns from dusk, and rain or snow puts it out.
-  if (c.elevation < LAMPS_BELOW && c.dry) {
+  // The campfire burns from dusk, until heavy rain or a storm puts it out.
+  if (campfireBurns(c)) {
     const strength = wind < WIND.steady ? 0 : wind < WIND.strong ? 1 : wind < WIND.gale ? 2 : 3;
     const lean = wind >= WIND.stir ? windSide(c.weather) + 1 : 1;
     add("campfire", packagedAsset(KIND.campfire, [strength, lean, c.seed]), Z.ownLight);
@@ -250,13 +267,15 @@ export const SCENE_ART: Record<SceneName, SceneArt> = {
   forest: {
     ...WORLD_SKY,
     moon: KIND.forestMoon,
-    // The campfire burns from dusk until rain or snow puts it out; the tent glows regardless.
+    // The campfire burns from dusk until heavy rain or a storm puts it out;
+    // the tent glows regardless.
     light: {
       prefix: "lf",
       seasons: 1,
-      source: (c) => (c.elevation < LAMPS_BELOW && c.dry ? 1 : 0),
+      source: (c) => (campfireBurns(c) ? 1 : 0),
       rays: true,
-      // Rain and snow put the fire out; the tent still glows on the falling drops.
+      // Only the tent's glow is drawn on falling rain and snow: the art has no
+      // layer for the fire's light on them.
       precipitation: () => 0,
     },
     fireflies: true,

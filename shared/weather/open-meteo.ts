@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Open-Meteo's forecast response as current conditions and hourly rows.
 // Every field is range-checked; a row missing something the artwork needs
-// keeps its temperature and description but gets no scene.
+// keeps its temperature and the weather code's own words but gets no scene.
 import { timezoneName } from "../location/names.ts";
 import { record, within } from "../util/json.ts";
 import { FUTURE_HOURS, fresh } from "../model/weather.ts";
@@ -10,6 +10,7 @@ import type { Hour, Observation } from "../model/weather.ts";
 import type { SceneWeather } from "../model/scene.ts";
 import { PLAUSIBLE } from "./plausible.ts";
 import { describeCode, phenomena } from "./wmo.ts";
+import { skyWords } from "./words.ts";
 
 export interface ModelSnapshot {
   /** When the current conditions were observed. */
@@ -160,8 +161,11 @@ function parseHours(hourly: Record<string, unknown>, now: number): Hour[] {
     const chance = within(read("precipitation_probability"), ...PLAUSIBLE.percent);
     const scene = hourScene(read, temp, code as number, chance);
     const coded = phenomena(code as number);
-    // Precipitation drawn on likelihood alone is worded as a possibility.
+    // Precipitation drawn on likelihood alone is worded as a possibility. Any
+    // other hour is worded from its scene: the code's cloud bands are not the
+    // scene's, which still shows the sun or moon where the code says overcast.
     const onChance = scene && (scene.rain || scene.snow) && !coded.rain && !coded.snow && !coded.thunder;
+    const words = scene ? skyWords(scene, description) : description;
     hours.push({
       start,
       end: start + HOUR,
@@ -169,7 +173,7 @@ function parseHours(hourly: Record<string, unknown>, now: number): Hour[] {
       feelsC: within(read("apparent_temperature"), ...PLAUSIBLE.feelsC),
       windKmh: within(read("wind_speed_10m"), ...PLAUSIBLE.windKmh),
       rainChance: chance,
-      description: onChance ? (scene.snow ? "Snow possible" : "Rain possible") : description,
+      description: onChance ? (scene.snow ? "Snow possible" : "Rain possible") : words,
       scene,
     });
   }

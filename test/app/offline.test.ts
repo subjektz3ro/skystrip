@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // When the weather can't be fetched, the scene names the cause: the bar is off
-// Wi-Fi, its Wi-Fi has no internet, or the weather service failed. Off Wi-Fi,
-// the app asks the bar each minute instead of polling, and fetches the weather
-// as soon as the bar is back.
+// Wi-Fi, still joining it, on a Wi-Fi without internet, or the weather service
+// failed. Off Wi-Fi, the app asks the bar each minute instead of polling, and
+// every few seconds while the bar is joining; it fetches the weather as soon as
+// the bar is on.
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { TestContext } from "node:test";
@@ -27,7 +28,7 @@ function restoreWeather(h: AppHarness): void {
 }
 
 /** The running app after its first weather poll failed with `message`, the bar answering `wifi`. */
-async function failedFirstPoll(t: TestContext, message: string, wifi: boolean | "fail") {
+async function failedFirstPoll(t: TestContext, message: string, wifi: boolean | "joining" | "fail") {
   const h = appHarness(t);
   failWeather(h, message);
   h.setWifi(wifi);
@@ -90,6 +91,100 @@ test("off Wi-Fi, SkyStrip asks the bar each minute instead of polling, and fetch
   assert.ok(!h.texts("front").includes("NO WI-FI"), h.texts("front").join(" | "));
 });
 
+// A bar that has just started is still joining Wi-Fi when the first poll goes
+// out, and one that lost its router for a few seconds is rejoining.
+
+test("while the bar is joining Wi-Fi, the scene says so and gives no reconnect advice", async (t) => {
+  const h = await failedFirstPoll(t, LOOKUP_FAILED, "joining");
+  assert.ok(h.texts("front").includes("JOINING WI-FI"), h.texts("front").join(" | "));
+  assert.ok(!h.texts("front").includes("NO WI-FI"));
+  assert.ok(h.texts("back").includes("Bar is joining Wi-Fi"), h.texts("back").join(" | "));
+  assert.ok(!h.texts("back").includes("Reconnect it in the bar's settings"));
+  assert.ok(
+    h.texts("back").some((text) => text.endsWith("Retries by itself.")),
+    h.texts("back").join(" | "),
+  );
+});
+
+test("a joining bar is asked again within seconds, and the weather is fetched as soon as it is on", async (t) => {
+  const h = await failedFirstPoll(t, LOOKUP_FAILED, "joining");
+  const polls = h.fetchWeather.mock.callCount();
+  const asks = h.wifiChecks();
+  await h.advance(6000);
+  assert.ok(h.wifiChecks() > asks, "asked again within six seconds");
+  assert.equal(h.fetchWeather.mock.callCount(), polls, "no weather poll before the bar is on Wi-Fi");
+  h.setWifi(true);
+  restoreWeather(h);
+  await h.advance(7000);
+  assert.equal(h.fetchWeather.mock.callCount(), polls + 1);
+  assert.ok(!h.texts("front").includes("JOINING WI-FI"), h.texts("front").join(" | "));
+});
+
+test("a bar that is still joining after a minute is asked once a minute", async (t) => {
+  const h = await failedFirstPoll(t, LOOKUP_FAILED, "joining");
+  await h.advance(MINUTE + 10_000);
+  const asks = h.wifiChecks();
+  await h.advance(5 * MINUTE);
+  const asked = h.wifiChecks() - asks;
+  assert.ok(asked >= 4 && asked <= 6, `asked ${asked} times in five minutes`);
+});
+
+test("a bar that gives up joining reads as off Wi-Fi", async (t) => {
+  const h = await failedFirstPoll(t, LOOKUP_FAILED, "joining");
+  h.setWifi(false);
+  await h.advance(7000);
+  assert.ok(h.texts("front").includes("NO WI-FI"), h.texts("front").join(" | "));
+  assert.ok(h.texts("back").includes("Reconnect it in the bar's settings"), h.texts("back").join(" | "));
+});
+
+test("a bar that drops off Wi-Fi and starts rejoining is asked again within seconds", async (t) => {
+  const h = await failedFirstPoll(t, LOOKUP_FAILED, false);
+  await h.advance(2 * MINUTE);
+  h.setWifi("joining");
+  await h.advance(MINUTE + 1000);
+  assert.ok(h.texts("front").includes("JOINING WI-FI"), h.texts("front").join(" | "));
+  const asks = h.wifiChecks();
+  await h.advance(6000);
+  assert.ok(h.wifiChecks() > asks, "asked again within six seconds of starting to rejoin");
+});
+
+test("while an older scene shows, the age line says the bar is joining", async (t) => {
+  const h = appHarness(t);
+  await h.start();
+  await h.advance(1000);
+  failWeather(h, LOOKUP_FAILED);
+  h.setWifi("joining");
+  await h.advance(15 * MINUTE);
+  assert.ok(h.texts("back").includes("Joining Wi-Fi: weather 15m old"), h.texts("back").join(" | "));
+});
+
+// Firmware 1.5.1 can run out of sockets while it stays on Wi-Fi, after which
+// no name lookup succeeds until the bar restarts.
+
+test("when no internet lasts, the rear says a restart may fix it", async (t) => {
+  const h = await failedFirstPoll(t, LOOKUP_FAILED, true);
+  assert.ok(
+    h.texts("back").some((text) => text.endsWith("Retries by itself.")),
+    h.texts("back").join(" | "),
+  );
+  assert.ok(!h.texts("back").includes("Restarting the bar may fix it"));
+  await h.advance(16 * MINUTE);
+  assert.ok(h.texts("front").includes("NO INTERNET"), h.texts("front").join(" | "));
+  assert.ok(h.texts("back").includes("Restarting the bar may fix it"), h.texts("back").join(" | "));
+});
+
+test("the restart advice goes when the weather is back, and returns when a new failure lasts", async (t) => {
+  const h = await failedFirstPoll(t, LOOKUP_FAILED, true);
+  await h.advance(16 * MINUTE);
+  restoreWeather(h);
+  await h.advance(16 * MINUTE);
+  assert.ok(!h.texts("front").includes("NO INTERNET"), h.texts("front").join(" | "));
+  failWeather(h, LOOKUP_FAILED);
+  await h.advance(3 * 60 * MINUTE);
+  assert.ok(h.texts("front").includes("NO INTERNET"), h.texts("front").join(" | "));
+  assert.ok(h.texts("back").includes("Restarting the bar may fix it"), h.texts("back").join(" | "));
+});
+
 /** The running app at a place the warnings service covers, whose feed answers until `feed.down`. */
 async function coveredPlace(t: TestContext) {
   const h = appHarness(t);
@@ -137,7 +232,7 @@ test("quitting off Wi-Fi asks the bar nothing more", async (t) => {
 // Location setup names the cause the same way.
 
 /** The running app with every location lookup failing at DNS, the bar answering `wifi`. */
-async function lookupsFail(t: TestContext, wifi: boolean) {
+async function lookupsFail(t: TestContext, wifi: boolean | "joining") {
   const h = appHarness(t);
   await h.start();
   await h.advance(1000);
@@ -172,6 +267,14 @@ test("an automatic location off Wi-Fi says so", async (t) => {
   assert.ok(h.texts("front").includes("NO WI-FI"), h.texts("front").join(" | "));
   assert.ok(!h.texts("front").includes("NO LOCATION"));
   assert.ok(h.texts("back").includes("Bar is not on Wi-Fi"), h.texts("back").join(" | "));
+});
+
+test("a ZIP lookup while the bar is joining Wi-Fi says so", async (t) => {
+  const h = await lookupsFail(t, "joining");
+  await openLocationMethod(h, "zip");
+  for (let digit = 0; digit < 5; digit++) await h.press("ok");
+  assert.ok(h.texts("front").includes("JOINING WI-FI"), h.texts("front").join(" | "));
+  assert.ok(h.texts("back").includes("Bar is joining Wi-Fi"), h.texts("back").join(" | "));
 });
 
 test("a mistyped ZIP is never blamed on the Wi-Fi, and the bar isn't asked", async (t) => {

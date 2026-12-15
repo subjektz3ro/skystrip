@@ -18,6 +18,7 @@ import { CONNECTION_LABELS } from "../connection.ts";
 /** The front's words for a lookup the connection kept from its service; empty otherwise. */
 function connectionLabel(state: State): string {
   if (state.messageKind === "no-wifi") return CONNECTION_LABELS.wifi;
+  if (state.messageKind === "joining-wifi") return CONNECTION_LABELS.joining;
   return state.messageKind === "no-internet" ? CONNECTION_LABELS.internet : "";
 }
 

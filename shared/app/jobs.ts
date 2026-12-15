@@ -18,6 +18,7 @@ import { syncAlert } from "./warnings.ts";
 import { shownMessage } from "../util/errors.ts";
 import { connectionProblem, connectionText } from "./connection.ts";
 import type { ConnectionProblem } from "./connection.ts";
+import type { BarWifi } from "../display/wifi.ts";
 
 const WEATHER_INTERVAL_MIN = 15;
 const MAX_WEATHER_FAILURES = 5;
@@ -31,7 +32,17 @@ const MANUAL_RETRY_MS = 5000;
 const LOCATION_UNAVAILABLE = "Location unavailable; try again";
 
 /** The message kind a location screen reads to put the connection problem on its front. */
-const CONNECTION_KINDS: Record<ConnectionProblem, MessageKind> = { wifi: "no-wifi", internet: "no-internet" };
+const CONNECTION_KINDS: Record<ConnectionProblem, MessageKind> = {
+  wifi: "no-wifi",
+  joining: "joining-wifi",
+  internet: "no-internet",
+};
+/**
+ * How often a joining bar is asked whether it is on yet. Joining takes the
+ * firmware some seconds at startup and after a short drop; a bar still at it
+ * after a minute is asked once a minute, like one that is off Wi-Fi.
+ */
+const JOINING_CHECK_MS = 5000;
 
 function searchMessageKind(error: unknown): MessageKind {
   if (!(error instanceof SearchError)) return "search-failed";
@@ -106,13 +117,30 @@ function scheduleWeather(app: App, failed: boolean): void {
 
 /**
  * Records that the connection kept a poll from its service. Off Wi-Fi, polls
- * wait and the bar is asked again in a minute.
+ * wait and the bar is asked again in a minute; while it is joining, every few
+ * seconds for the first minute.
  */
 function connectionLost(app: App, problem: ConnectionProblem): void {
   const { state, refresh } = app;
+  const now = Date.now();
+  if (state.connection !== problem) state.connectionSince = now;
   state.connection = problem;
-  refresh.offWifi = problem === "wifi";
-  if (refresh.offWifi) refresh.nextWifiCheck = Date.now() + MINUTE;
+  refresh.offWifi = problem !== "internet";
+  if (problem === "joining") {
+    if (!refresh.joiningSince) refresh.joiningSince = now;
+    refresh.nextWifiCheck = now + (now - refresh.joiningSince < MINUTE ? JOINING_CHECK_MS : MINUTE);
+  } else {
+    refresh.joiningSince = 0;
+    if (refresh.offWifi) refresh.nextWifiCheck = now + MINUTE;
+  }
+}
+
+/** Records that a poll got through, or failed for a reason of the service's own. */
+function connectionFine(app: App): void {
+  app.state.connection = null;
+  app.state.connectionSince = 0;
+  app.refresh.offWifi = false;
+  app.refresh.joiningSince = 0;
 }
 
 /**
@@ -122,6 +150,7 @@ function connectionLost(app: App, problem: ConnectionProblem): void {
 function resumePolling(app: App): void {
   const { refresh } = app;
   refresh.offWifi = false;
+  refresh.joiningSince = 0;
   refresh.nextWeather = Date.now();
   refresh.nextAlerts = Date.now();
 }
@@ -172,8 +201,7 @@ async function weather(app: App, valid: StillValid, place: Place): Promise<void>
       state.simulated = false;
       // The "location saved" confirmation in Settings stays until the wheel moves.
       if (state.messageKind !== "location-saved") clearMessage(state);
-      state.connection = null;
-      app.refresh.offWifi = false;
+      connectionFine(app);
       if (app.weatherClient.metadata(place).coverage === false) {
         app.alerts.clear();
         state.warningsUnavailable = false;
@@ -200,21 +228,25 @@ function weatherFailed(app: App, problem: ConnectionProblem | null, error: unkno
     setMessage(state, connectionText(problem));
     return;
   }
-  state.connection = null;
+  connectionFine(app);
   setMessage(state, timedOut(error) ? "Weather request timed out" : "Weather service unavailable");
 }
 
-/** Off Wi-Fi: asks the bar again, and polls at once when it is back or cannot say. */
+/**
+ * Off Wi-Fi or joining: asks the bar again, and polls at once when it is on or
+ * cannot say. Otherwise the scene names what the bar says now, so a bar that
+ * gives up joining reads as off Wi-Fi, and one that starts rejoining as joining.
+ */
 async function wifiCheck(app: App, valid: StillValid): Promise<void> {
-  let onWifi = true;
+  let wifi: BarWifi = "on";
   try {
-    onWifi = await app.onWifi();
+    wifi = await app.wifi();
   } catch (error) {
     if (valid()) app.logError(error);
   }
   if (!valid()) return;
-  if (onWifi) resumePolling(app);
-  else app.refresh.nextWifiCheck = Date.now() + MINUTE;
+  if (wifi === "on") resumePolling(app);
+  else connectionLost(app, wifi === "joining" ? "joining" : "wifi");
 }
 
 async function foliage(app: App, valid: StillValid, place: Place): Promise<void> {

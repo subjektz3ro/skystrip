@@ -10,7 +10,14 @@ const FREEZING_RAIN = [56, 57, 66, 67];
 const SNOW = [71, 73, 75, 77, 85, 86];
 const THUNDER = [95, 96, 99];
 
-/** The short description shown beside the temperature, or null for an unknown code. */
+/** What the model calls rain that freezes where it lands. */
+export const FREEZING_RAIN_WORDS = "Freezing rain";
+
+/**
+ * The model's own word for a code, or null for an unknown code. The rear
+ * display words a reading that has a scene from the scene instead
+ * (`weather/words.ts`).
+ */
 export function describeCode(code: unknown): string | null {
   if (typeof code !== "number") return null;
   if (CLEAR.includes(code)) return "Clear";
@@ -18,7 +25,7 @@ export function describeCode(code: unknown): string | null {
   if (code === OVERCAST) return "Overcast";
   if (FOG.includes(code)) return "Fog";
   if (SNOW.includes(code)) return "Snow";
-  if (FREEZING_RAIN.includes(code)) return "Freezing rain";
+  if (FREEZING_RAIN.includes(code)) return FREEZING_RAIN_WORDS;
   if (THUNDER.includes(code)) return "Thunderstorms";
   if (RAIN.includes(code)) return "Rain";
   return null;

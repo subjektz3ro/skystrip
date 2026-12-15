@@ -155,6 +155,38 @@ test("rain drawn on its chance alone is worded as a possibility", () => {
   assert.equal(clearCodedHour(40).description, "Rain possible");
 });
 
+/** The second forecast hour's words when its row has this weather code and cloud cover. */
+function hourWords(code: number, cloud: number): string {
+  return parsed((reply) => {
+    reply.hourly.weather_code[1] = code;
+    reply.hourly.cloud_cover[1] = cloud;
+  }).hours[1].description;
+}
+
+test("a forecast hour is worded from the sky its scene draws, not from the code's own cloud bands", () => {
+  // Open-Meteo codes 80% cloud and over as overcast and 20 to 50% as mainly
+  // clear; the scene still shows the sun or moon at 82%, and clouds at 30%.
+  assert.equal(hourWords(3, 82), "Mostly cloudy");
+  assert.equal(hourWords(3, 90), "Overcast");
+  assert.equal(hourWords(1, 30), "Partly cloudy");
+  assert.equal(hourWords(2, 60), "Mostly cloudy");
+  assert.equal(hourWords(0, 5), "Clear");
+});
+
+test("a forecast hour of freezing rain is called freezing rain", () => {
+  assert.equal(hourWords(66, 100), "Freezing rain");
+  assert.equal(hourWords(61, 100), "Rain");
+});
+
+test("a forecast hour without a scene keeps the code's own words", () => {
+  const hour = parsed((reply) => {
+    reply.hourly.weather_code[1] = 3;
+    (reply.hourly.snow_depth as (number | null)[])[1] = null;
+  }).hours[1];
+  assert.equal(hour.scene, null);
+  assert.equal(hour.description, "Overcast");
+});
+
 test("below freezing a likely wet hour snows instead of raining", () => {
   const hour = clearCodedHour(40, -2);
   assert.equal(hour.scene?.rain, false);

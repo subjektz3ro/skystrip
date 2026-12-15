@@ -46,6 +46,7 @@ export type MessageKind =
   | "search-failed"
   | "location-saved"
   | "no-wifi"
+  | "joining-wifi"
   | "no-internet";
 
 /** A warning as its card and the rear display word it. */
@@ -97,6 +98,8 @@ export interface State {
   warningsUnavailable: boolean;
   /** What kept the last poll from its service, if the connection was to blame. */
   connection: ConnectionProblem | null;
+  /** When `connection` took its present value; 0 while there is no problem. */
+  connectionSince: number;
   obs: Observation | null;
   hours: Hour[];
   /** When `hours` was received. */
@@ -151,6 +154,7 @@ export function initialState(): State {
     weatherStartedAt: Date.now(),
     warningsUnavailable: false,
     connection: null,
+    connectionSince: 0,
     obs: null,
     hours: [],
     forecastAt: 0,

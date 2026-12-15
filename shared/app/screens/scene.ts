@@ -4,6 +4,7 @@
 import { SUMMARY_SCROLL } from "../../weather/report.ts";
 import { APP_NAME } from "../../util/identity.ts";
 import { hourLabel } from "../../weather/forecast.ts";
+import { skyWords } from "../../weather/words.ts";
 import { loadingElements, waitingElement } from "../../display/loading.ts";
 import { BACK_MARGIN, hintElement, gestureElement, gestureTextWidth } from "../../display/hints.ts";
 import { reportIdentity } from "../../display/weather.ts";
@@ -14,18 +15,28 @@ import { temperature } from "../../model/units.ts";
 import { SCENE_LABELS } from "../../scene/scenes.ts";
 import { label, frontLines, readingOut, title } from "./parts.ts";
 import type { Canvas } from "./parts.ts";
-import type { AlertLabels } from "../state.ts";
+import type { AlertLabels, State } from "../state.ts";
 import type { Place } from "../../model/place.ts";
 import type { Hour, Observation } from "../../model/weather.ts";
 import type { SceneProgress } from "../../scene/engine.ts";
 import { weatherMissing } from "../state.ts";
-import { CONNECTION_LABELS, connectionText, RECONNECT_HINT } from "../connection.ts";
+import {
+  CONNECTION_LABELS,
+  connectionText,
+  RECONNECT_HINT,
+  RESTART_HINT,
+  RESTART_HINT_AFTER_MS,
+} from "../connection.ts";
 import type { ConnectionProblem } from "../connection.ts";
 
 const WARNINGS_UNAVAILABLE = "Warning updates unavailable";
 
 /** How the age line names a connection problem while an older reading is still shown. */
-const STALE_BECAUSE: Record<ConnectionProblem, string> = { wifi: "No Wi-Fi", internet: "No internet" };
+const STALE_BECAUSE: Record<ConnectionProblem, string> = {
+  wifi: "No Wi-Fi",
+  joining: "Joining Wi-Fi",
+  internet: "No internet",
+};
 
 /** The warning's text, which covers whichever screen is showing. */
 export function alertScreen({ state, rear }: Canvas, alert: AlertLabels): void {
@@ -87,6 +98,17 @@ export function sceneScreen(canvas: Canvas): void {
 }
 
 /**
+ * What happens next while there is no weather to show: the scene retries by
+ * itself, unless the bar is off Wi-Fi, which someone has to put right, or the
+ * internet has stayed out of reach long enough that a restart is worth trying.
+ */
+function retryText(state: State, now: number, sceneName: string): string {
+  if (state.connection === "wifi") return RECONNECT_HINT;
+  if (state.connection === "internet" && now - state.connectionSince >= RESTART_HINT_AFTER_MS) return RESTART_HINT;
+  return sceneName + ". Retries by itself.";
+}
+
+/**
  * A reading to draw the scene from: the place or forecast hour, its
  * temperature, and how the scene is doing.
  */
@@ -108,7 +130,11 @@ function weatherShown(canvas: Canvas, place: Place, shown: Hour | Observation, o
       })
     : place.name;
   rear("place", when, 2);
-  rear("temperature", temperature(shown.tempC, state.preferences.units) + "  " + shown.description, 15);
+  // The live scene is drawn from the model and the station together, so its
+  // words come from that merged reading; a forecast hour carries its own.
+  const live = forecast ? null : state.currentWeather;
+  const words = live ? skyWords(live, shown.description) : shown.description;
+  rear("temperature", temperature(shown.tempC, state.preferences.units) + "  " + words, 15);
   rear("scene-name", state.warningsUnavailable ? WARNINGS_UNAVAILABLE : sceneName, 28);
   rear("age", sceneStatus(progress, state.revealing, forecast, obs, now, state.connection), 41);
 }
@@ -162,7 +188,7 @@ function noWeatherScreen(canvas: Canvas, incomplete: boolean, canRetry: boolean)
     rear("retry", "Elapsed", 28);
     elements.push(waitingElement(state.weatherStartedAt));
   } else {
-    rear("retry", state.connection === "wifi" ? RECONNECT_HINT : sceneName + ". Retries by itself.", 28);
+    rear("retry", retryText(state, now, sceneName), 28);
   }
   if (state.warningsUnavailable) rear("warning-status", WARNINGS_UNAVAILABLE, 41);
 }

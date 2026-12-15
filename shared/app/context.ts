@@ -4,6 +4,7 @@
 import type { AlertPresenter } from "../alerts/presenter.ts";
 import type { CapState } from "../alerts/cap-state.ts";
 import type { DisplayChannel } from "../display/channel.ts";
+import type { BarWifi } from "../display/wifi.ts";
 import type { LiveWeather, WeatherClient } from "../weather/client.ts";
 import type { LocationClient } from "../location/search.ts";
 import type { SceneEngine } from "../scene/engine.ts";
@@ -25,9 +26,14 @@ interface RefreshSchedule {
   nextAlerts: number;
   alertFailures: number;
   foliagePending: boolean;
-  /** The bar said it is off Wi-Fi: polls wait, and the bar is asked again at `nextWifiCheck`. */
+  /**
+   * The bar said it is off Wi-Fi or joining it: polls wait, and the bar is
+   * asked again at `nextWifiCheck`.
+   */
   offWifi: boolean;
   nextWifiCheck: number;
+  /** When the bar was first found joining in the present spell; 0 otherwise. */
+  joiningSince: number;
 }
 
 /** Timers and bookkeeping behind the live scene, its readout and reports. */
@@ -80,8 +86,8 @@ export interface App {
   editOriginal: Preferences | null;
 
   logError(error: unknown): void;
-  /** Whether the bar is on Wi-Fi, as it says itself; rejects when it cannot say. */
-  readonly onWifi: () => Promise<boolean>;
+  /** The bar's Wi-Fi, as it says itself; rejects when it cannot say. */
+  readonly wifi: () => Promise<BarWifi>;
   /** Repaints the UI and pauses the scene while something covers it. */
   redraw(): void;
   readonly quit: () => Promise<void>;

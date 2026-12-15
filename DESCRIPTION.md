@@ -39,7 +39,7 @@ layers, chosen for the weather, the light, the season and the time of day.
   forecast without warnings.
 - **Weather effects**: waves breaking on the lakefront, low cloud over the
   towers, sun and moon glitter on the lake, and snow that glistens now and then.
-- **Details**: chimney smoke in the cold, a campfire that rain puts out,
+- **Details**: chimney smoke in the cold, a campfire that heavy rain puts out,
   rush-hour traffic, autumn leaves, fireflies on warm nights, Christmas and
   Halloween decorations in every scene, with candle-lit pumpkins and lights that
   glow at night.
