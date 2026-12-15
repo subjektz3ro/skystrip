@@ -39,6 +39,20 @@ const ECLIPSE_SHOWS_ABOVE = 0.05;
 /** The share of the disc in shadow from which an eclipse counts as total. */
 const ECLIPSE_TOTAL_FROM = 0.9;
 
+/**
+ * For each of the sun's arc steps, the moon's arc steps at which the two discs
+ * share a pixel. The sky art draws the sun along one arc (columns 4 to 43) and
+ * the moon along another (columns 20 to 44), each as the same 37-pixel disc, so
+ * on the strip they meet while they are far apart in the sky. From the art's
+ * own disc positions.
+ */
+const MOON_ON_SUN: readonly (readonly number[])[] = [[], [], [0], [0, 1, 2], [1, 2, 3, 4], [3, 4, 5], [5, 6]];
+
+/** Whether the moon's disc at arc step `moonArc` lies on the sun's at `sunArc`. */
+export function moonOnSun(moonArc: number, sunArc: number): boolean {
+  return MOON_ON_SUN[sunArc].includes(moonArc);
+}
+
 export function moonState(input: SceneInput): Moon {
   const { weather, environment } = input;
   const southern = (input.latitude ?? DEFAULT_LATITUDE) < 0;

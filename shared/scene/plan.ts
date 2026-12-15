@@ -30,7 +30,7 @@ import type { Conditions, Season } from "./conditions.ts";
 import { holidayIndex } from "./calendar.ts";
 import type { Holiday } from "./calendar.ts";
 import { fogDensity } from "./fog.ts";
-import { moonState, NEW_MOON } from "./moon.ts";
+import { moonOnSun, moonState, NEW_MOON } from "./moon.ts";
 import type { Moon } from "./moon.ts";
 import { SCENE_ART } from "./scenery.ts";
 import {
@@ -87,8 +87,10 @@ function skyLayers({ art, c, moon, add }: Planning): void {
   const sunArc = c.sunVisible ? c.skyArc : 0;
   add(art.backdrop, packagedAsset(art.sky, [c.style, c.light, sunArc, ...art.skyExtra]), Z.sky);
   addSkyLight(c, moon, art, add);
-  // A new moon has no daytime disc.
-  if (moon.visible && !(moon.daytime && moon.phase === NEW_MOON)) {
+  // A new moon has no daytime disc, and no moon is drawn on top of the sun:
+  // only an eclipse brings the two together in the sky.
+  const onSun = c.sunVisible && moonOnSun(moon.arc, c.skyArc);
+  if (moon.visible && !(moon.daytime && moon.phase === NEW_MOON) && !onSun) {
     add("moon", packagedAsset(art.moon, [moon.arc, moon.phase, moon.daytime ? 1 : 0]), Z.moon);
   }
   if (spec.clouds[c.cloud] > CLOUD_COVER.some || c.weather.thunder) {

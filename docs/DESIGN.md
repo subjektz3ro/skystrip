@@ -44,6 +44,13 @@ is a single entry in `SCENE_ART` (`scene/scenery.ts`). Recipe grounds are
 rendered without a sun or moon position, so anything that follows one, such as
 Lakefront's glitter path, is a separate overlay.
 
+The sun and the moon cross the strip along arcs of their own: the sun by the
+clock, from about 05:30 to 19:30, and the moon by how far it is between rising
+and setting. Both arcs lie in the same 72 pixels, so the two discs can meet on
+the strip while they are far apart in the sky. By day the moon is a pale disc,
+and it is not drawn while its disc would share a pixel with a sun that shows
+(`moonOnSun` in `scene/moon.ts`). A new moon has no daytime disc.
+
 **Overlays** add detail without multiplying the ground variants. A detail that
 does not change the scenery under it (lightning, fireworks and their light, a
 rainbow, lake spray, glitter and ice, low cloud, the owl, the snowman, a passing
@@ -99,7 +106,11 @@ night. What differs from that is computed.
   brightness follows the lunar phase law, so a full moon brightens the scene and
   casts shadows, and a moonless night is darker than today's art. Bare winter
   crowns let most of the light through: their shadows are a thin veil, and only
-  the trunks cast solid ones.
+  the trunks cast solid ones. Each of these layers is solved for the scene with
+  no snow and with snow lying. The House has a third state, snow with no snowman
+  in the yard: the snowman stands only from 8 cm, and light solved with it there
+  would leave its lit shape and its shadow on an empty yard. A lightning
+  strike's light on the House is told apart the same way.
 - **Partly cloudy days** keep the steady sunlight of their cloud step.
   Fair-weather clouds are hundreds of metres across, wider than any scene (25 to
   86 m), so a cloud's shadow cannot drift across one as a band. It would dim the

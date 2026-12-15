@@ -28,6 +28,8 @@ const SPRAY_KMH = 30;
  * ground is drawn covered from 3 cm, which is too little to roll one from.
  */
 const SNOWMAN_FROM_M = 0.08;
+/** Whether the House's yard has its snowman. */
+const hasSnowman = (c: Conditions): boolean => c.weather.snow_depth_m >= SNOWMAN_FROM_M;
 /** The rain step (0 light, 1 moderate, 2 heavy) from which rain puts the campfire out. */
 const FIRE_OUT_RAIN_TIER = 2;
 
@@ -54,7 +56,7 @@ function houseLayers(c: Conditions, add: Add): void {
     Z.groundDetail,
   );
   if (holiday === "halloween") add("pumpkin", packagedAsset(KIND.pumpkin, [style, light]), Z.groundProp);
-  if (c.weather.snow_depth_m >= SNOWMAN_FROM_M) {
+  if (hasSnowman(c)) {
     add("snowman", packagedAsset(KIND.snowman, [ambientLight(c.solarElevation)]), Z.groundProp);
   }
   // A TV break shows the ground art's warm windows; the dim lamp is used
@@ -183,6 +185,11 @@ export interface SceneLight {
   rays?: boolean;
   /** The row of its lit rain and snow: which of its lights reach the falling drops, if any. */
   precipitation?(c: Conditions): number | undefined;
+  /**
+   * The snow state its sun, moon and lightning light is told by, where the
+   * scene's art tells more apart than no snow (0) and snow lying (1).
+   */
+  snow?(c: Conditions): number;
 }
 
 /** A holiday's decorations are the only lights a scene has of its own. */
@@ -253,6 +260,9 @@ export const SCENE_ART: Record<SceneName, SceneArt> = {
       rays: true,
       // The window's light reaches the rain in front of the house.
       precipitation: (c) => c.window,
+      // Snow with the snowman standing in it (1), or with none (2): light
+      // solved with the snowman there would leave its shape on an empty yard.
+      snow: (c) => (c.snow === 0 ? 0 : hasSnowman(c) ? 1 : 2),
     },
     fireflies: true,
     leaves: DETAIL_BANKS.houseLeaves,

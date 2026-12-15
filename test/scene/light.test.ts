@@ -9,7 +9,7 @@ import { planScene } from "../../shared/scene/plan.ts";
 import { DEMO_PRESETS, demoInput } from "../../shared/scene/demo.ts";
 import { DEFAULT_SCENE_SETTINGS } from "../../shared/model/preferences.ts";
 import type { SceneInput, SceneName, SceneWeather } from "../../shared/model/scene.ts";
-import { has, planned, ref, sceneInput } from "../helpers/scene.ts";
+import { has, lightVariant, planned, ref, sceneInput } from "../helpers/scene.ts";
 import { conditions } from "../../shared/scene/conditions.ts";
 import { fogDensity } from "../../shared/scene/fog.ts";
 import { Z } from "../../shared/scene/layers.ts";
@@ -278,6 +278,63 @@ test("lightning lights the scene by the strike's strength, at dusk or at night, 
   const lake = at("lakefront", { hour: 17, minute: 10, elev: -6 }, { ...storm, snow_depth_m: 0.2, temp_c: -2 });
   assert.equal(ref(LIGHTNING.light!(lake, 7)?.asset), asset("lwb", [1, 0, 1]));
   assert.equal(LIGHTNING.light!(at("house", NOON, storm), 0), undefined);
+});
+
+// --- The House's snowman and the light on its yard ---
+
+// The sun's, the moon's and a lightning strike's light on the House is solved
+// for three yards: no snow (0), snow with the snowman standing in it (1), and
+// snow with none (2). Light solved with the snowman there leaves its lit shape
+// on an empty yard.
+const yardLight = (moment: Moment, weather: Partial<SceneWeather>) =>
+  lightVariant(planned(at("house", moment, { temp_c: -2, ...weather }), "light")!);
+
+test("on snow too thin for a snowman the House's sunlight is the empty yard's", () => {
+  const sun = (snow_depth_m: number) => yardLight(NOON, { snow_depth_m });
+  assert.equal(sun(0.05).kind, "lhd");
+  assert.equal(sun(0).args[3], 0, "no snow");
+  assert.equal(sun(0.02).args[3], 2, "a dusting");
+  assert.equal(sun(0.05).args[3], 2, "covered, and too thin to build from");
+  assert.equal(sun(0.08).args[3], 1, "the snowman stands");
+  assert.equal(sun(0.4).args[3], 1, "deep snow");
+});
+
+test("the House's moonlight and its moonless night tell an empty snowy yard apart too", () => {
+  const moonlit = (snow_depth_m: number) => yardLight({ ...NIGHT, moonPhase: 14 }, { snow_depth_m });
+  assert.deepEqual(
+    [moonlit(0.05).kind, moonlit(0.05).args[3], moonlit(0.2).args[3], moonlit(0).args[3]],
+    ["lhn", 2, 1, 0],
+  );
+  const dark = (snow_depth_m: number) => yardLight({ ...NIGHT, moonElev: -10 }, { snow_depth_m });
+  assert.deepEqual([dark(0.05).kind, dark(0.05).args[1], dark(0.2).args[1], dark(0).args[1]], ["lhm", 2, 1, 0]);
+});
+
+test("a strike's light on the House's yard follows the snowman", () => {
+  const storm = { thunder: true, rain: true, cloud_frac: 1, temp_c: -2 };
+  const flash = (snow_depth_m: number) =>
+    ref(LIGHTNING.light!(at("house", NIGHT, { ...storm, snow_depth_m }), 0)?.asset);
+  assert.equal(flash(0.05), asset("lhb", [0, 1, 2]), "an empty snowy yard");
+  assert.equal(flash(0.2), asset("lhb", [0, 1, 1]), "the snowman's");
+  assert.equal(flash(0), asset("lhb", [0, 1, 0]));
+});
+
+test("the snowman never stands in light solved for an empty yard, nor the other way round", () => {
+  for (const snow_depth_m of [0.01, 0.029, 0.03, 0.079, 0.08, 0.25, 0.4]) {
+    for (const moment of [NOON, { ...NIGHT, moonPhase: 14 }, { ...NIGHT, moonElev: -10 }]) {
+      const input = at("house", moment, { snow_depth_m, temp_c: -2 });
+      const { kind, args } = lightVariant(planned(input, "light")!);
+      assert.equal(args[kind === "lhm" ? 1 : 3], has(input, "snowman") ? 1 : 2, `${snow_depth_m} m, ${kind}`);
+    }
+  }
+});
+
+test("lamps, an overcast sky and the other scenes know only snow or none", () => {
+  const thin = { snow_depth_m: 0.05, temp_c: -2 };
+  assert.equal(light(at("house", NOON, { ...thin, cloud_frac: 1 })), asset("lho", [1, 0]), "the House under overcast");
+  assert.equal(lightVariant(planned(at("house", NIGHT, thin), "lamplight")!).args[2], 1, "the House's lamps");
+  for (const scene of ["forest", "skyline", "grove", "lakefront"] as const) {
+    assert.equal(lightVariant(planned(at(scene, NOON, thin), "light")!).args[3], 1, scene);
+  }
 });
 
 test("snow on a fireworks night catches more of the bursts' light", () => {

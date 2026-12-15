@@ -68,15 +68,24 @@ function wet(c: Conditions, art: SceneArt): number {
   return art.overWater && c.frozen ? 2 : 0;
 }
 
+/**
+ * The snow state the sun's, the moon's and a lightning strike's light is told
+ * by: none or lying, or what more the scene's own art tells apart.
+ */
+function snowState(c: Conditions, art: SceneArt): number {
+  return art.light.snow ? art.light.snow(c) : c.snow > 0 ? 1 : 0;
+}
+
 /** The sun, sky or moon's light, then the scene's own lamps, fire and windows. */
 export function addLight(c: Conditions, moon: Moon, art: SceneArt, add: Add): void {
   const kind = art.light.prefix;
   const snowy = c.snow > 0 ? 1 : 0;
+  const lying = snowState(c, art);
   const leaf = season(c, art);
   if (c.sunVisible) {
     add(
       "light",
-      packagedAsset(kind + "d", [c.skyArc, c.light - FIRST_SUN_STEP, SUNNY_CLOUD[c.cloud], snowy, leaf]),
+      packagedAsset(kind + "d", [c.skyArc, c.light - FIRST_SUN_STEP, SUNNY_CLOUD[c.cloud], lying, leaf]),
       Z.light,
     );
   } else if (c.elevation > 0) {
@@ -84,9 +93,9 @@ export function addLight(c: Conditions, moon: Moon, art: SceneArt, add: Add): vo
   } else if (c.light > NIGHT_STEP) {
     add("light", packagedAsset(kind + "t", [leaf]), Z.light);
   } else if (moonStep(moon) >= 0) {
-    add("light", packagedAsset(kind + "n", [moon.arc, moonStep(moon), SUNNY_CLOUD[c.cloud], snowy, leaf]), Z.light);
+    add("light", packagedAsset(kind + "n", [moon.arc, moonStep(moon), SUNNY_CLOUD[c.cloud], lying, leaf]), Z.light);
   } else {
-    add("light", packagedAsset(kind + "m", [DARK_CLOUD[c.cloud], snowy, leaf]), Z.light);
+    add("light", packagedAsset(kind + "m", [DARK_CLOUD[c.cloud], lying, leaf]), Z.light);
   }
   if (lampsLit(c)) {
     add(
@@ -131,7 +140,7 @@ export function addLitPrecipitation(c: Conditions, art: SceneArt, pattern: numbe
 /** A lightning strike's light on the scene, at dusk or at night; by day it barely shows. */
 export function lightningLight(c: Conditions, art: SceneArt, variant: number): { asset: Asset } | undefined {
   if (c.elevation > 0) return undefined;
-  const args = [STRIKE[variant], c.light > NIGHT_STEP ? 0 : 1, c.snow > 0 ? 1 : 0];
+  const args = [STRIKE[variant], c.light > NIGHT_STEP ? 0 : 1, snowState(c, art)];
   return { asset: packagedAsset(art.light.prefix + "b", args) };
 }
 

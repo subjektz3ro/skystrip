@@ -123,6 +123,46 @@ test("by day the moon casts no light", () => {
   assert.ok(!moonlit(withEnvironment(halloweenNight(), { solarElevation: 30 })));
 });
 
+// The sky art draws the sun along one arc and the moon along another, and both
+// cross the same strip: the two discs can meet on it while they are far apart
+// in the sky. Each row is one of the sun's seven places, from sunrise; an "x"
+// marks a place of the moon's, from its rising, whose disc shares a pixel with
+// the sun's there (the art's own disc positions).
+const MOON_ON_SUN = ["       ", "       ", "x      ", "xxx    ", " xxxx  ", "   xxx ", "     xx"];
+
+/** The house by day with the sun at its `sun`th place and the moon at its `moon`th. */
+function dayMoon(sun: number, moon: number, environment: Partial<SceneInput["environment"]> = {}): SceneInput {
+  const minutes = Math.round((0.23 + (0.58 * sun) / 6) * 1440);
+  return sceneInput({
+    environment: {
+      timestamp: Date.UTC(2026, 11, 15, 0, minutes),
+      solarElevation: 24,
+      moonPhase: 5.5,
+      lunar: { elevation: 12, horizon: 0.125, arc: moon / 6 },
+      ...environment,
+    },
+  });
+}
+
+test("by day the moon is not drawn while its disc lies on the sun's", () => {
+  assert.ok(!has(dayMoon(3, 1), "moon"), "midday sun, a moon an hour after rising: the same place on the strip");
+  assert.ok(has(dayMoon(3, 3), "moon"), "two places on, the moon stands clear of the sun");
+  for (let sun = 0; sun < 7; sun++) {
+    for (let moon = 0; moon < 7; moon++) {
+      const hidden = MOON_ON_SUN[sun][moon] === "x";
+      assert.equal(has(dayMoon(sun, moon), "moon"), !hidden, `sun at place ${sun}, moon at place ${moon}`);
+    }
+  }
+});
+
+test("only a sun that shows hides the moon: at night it is drawn wherever it stands", () => {
+  // At midnight the night sky is at the fourth of its seven steps, the step
+  // the midday sun has.
+  const midnight = { timestamp: Date.UTC(2026, 11, 15), solarElevation: -18 };
+  for (let moon = 0; moon < 7; moon++) assert.ok(has(dayMoon(3, moon, midnight), "moon"), `place ${moon}`);
+  assert.ok(has(dayMoon(3, 1, { solarElevation: -3 }), "moon"), "twilight: the sun's disc is down");
+});
+
 test("the moon lights the scene only at night, once twilight has gone", () => {
   const sun = (solarElevation: number) => withEnvironment(halloweenNight(), { solarElevation });
   assert.ok(moonlit(sun(-12)), "12 degrees down");
