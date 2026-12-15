@@ -20,6 +20,8 @@ export interface DemoPreset {
   sun: number;
   /** Whether a full moon is up. */
   moon?: boolean;
+  /** How far the moon is between rising (0) and setting (1); mid-sky when left out. */
+  moonArc?: number;
   /** The day's average temperature, which decides the season's look. */
   dayMeanC: number;
   /** Rain has only just stopped. */
@@ -69,6 +71,19 @@ export const DEMO_PRESETS: DemoPreset[] = [
     weather: { cloud_frac: 0.45, temp_c: 19 },
   },
   {
+    // The sun 12 degrees down: the first step at which the stars are drawn.
+    title: "NIGHTFALL",
+    label: "First stars, moonrise",
+    month: 6,
+    day: 15,
+    hour: 21,
+    sun: -12,
+    moon: true,
+    moonArc: 0.1,
+    dayMeanC: 22,
+    weather: { cloud_frac: 0, temp_c: 19 },
+  },
+  {
     title: "MOONLIT",
     label: "Clear night, full moon",
     month: 6,
@@ -90,12 +105,13 @@ export const DEMO_PRESETS: DemoPreset[] = [
     weather: { cloud_frac: 0.8, rain: true, rain_tier: 1, wind_kmh: 15, temp_c: 12, humidity: 85 },
   },
   {
+    // At dusk, because a strike lights the scene only once the sun is down.
     title: "STORM",
-    label: "Thunderstorm",
+    label: "Thunderstorm at dusk",
     month: 6,
     day: 15,
-    hour: 17,
-    sun: 10,
+    hour: 20,
+    sun: -6,
     dayMeanC: 22,
     weather: { cloud_frac: 1, rain: true, rain_tier: 2, thunder: true, wind_kmh: 45, temp_c: 18, humidity: 90 },
   },
@@ -198,6 +214,15 @@ export const DEMO_PRESETS: DemoPreset[] = [
 const DEMO_LATITUDE = 45;
 const DEMO_YEAR = 2026;
 const FULL_MOON = MOON_PHASE_SCALE / 2;
+/** The height, in degrees, of a preset's moon at mid-sky. */
+const MOON_HEIGHT = 40;
+
+/** Where a preset's moon stands: below the horizon, or along its arc, highest at mid-sky. */
+function demoMoon(preset: DemoPreset): SceneInput["environment"]["lunar"] {
+  const arc = preset.moonArc ?? 0.5;
+  const elevation = preset.moon ? MOON_HEIGHT * Math.sin(Math.PI * arc) : -30;
+  return { elevation, horizon: 0.125, arc };
+}
 
 /** The scene input for one preset. It is marked as a preview, so the clock is frozen and tinted. */
 export function demoInput(preset: DemoPreset, scene: SceneName, settings: SceneSettings): SceneInput {
@@ -224,7 +249,7 @@ export function demoInput(preset: DemoPreset, scene: SceneName, settings: SceneS
       utcOffsetSeconds: 0,
       solarElevation: preset.sun,
       moonPhase: FULL_MOON,
-      lunar: { elevation: preset.moon ? 40 : -30, horizon: 0.125, arc: 0.5 },
+      lunar: demoMoon(preset),
       eclipse: null,
     },
   };

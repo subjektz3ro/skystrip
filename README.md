@@ -13,15 +13,19 @@ light the ground after dark. Read it the way you would glance out of a window.
 It runs entirely on the bar, anywhere in the world, with no account, API key or
 companion service.
 
-![A thunderstorm over the lakefront](docs/media/storm.gif)
+![A summer evening in the Forest, from the low sun to the stars](docs/media/evening.gif)
 
-## A day and a year
+## An evening, a storm and a year
 
-![A clear December day at the Lakefront, from before dawn to after dark](docs/media/day.gif)
+![A summer evening on the Skyline, from sunset to the lit city](docs/media/city-evening.gif)
 
-A clear December day at the Lakefront in 15-minute steps, 6 AM to 8 PM: dawn,
-the low winter sun and its glitter on the lake, sunset, and the city lights
-after dark.
+A July evening in 4-minute steps, 6:40 PM to 11:40 PM. Above, the Forest: the
+low sun, sunset, the coloured dusk with a young moon setting, fireflies and the
+stars. Here, the Skyline: sunset behind the towers, and the windows coming on.
+
+![A thunderstorm over the Skyline at night](docs/media/storm.gif)
+
+A thunderstorm after dark. Each strike lights the city.
 
 ![The Grove in spring rain, summer sun, an autumn wind and winter snow](docs/media/seasons.gif)
 
@@ -54,7 +58,7 @@ autumn wind and winter snow.
   shooting stars, and fireworks on New Year's Eve and national days.
 - Worldwide place search by city or postal code, local time, °C or °F, and a 12-
   or 24-hour clock.
-- A scene demo with fifteen weather presets, and a short tutorial after setup.
+- A scene demo with sixteen weather presets, and a short tutorial after setup.
 
 ## Scenes
 
@@ -66,9 +70,10 @@ autumn wind and winter snow.
 | **Lakefront**                          | **Fireworks**                          |
 | ![Lakefront](docs/media/lakefront.gif) | ![Fireworks](docs/media/fireworks.gif) |
 
-The animations are front-display captures (72×16 pixels), with each pixel drawn
-as a separate LED, as on the bar. [`screenshots/`](screenshots) holds the
-unscaled captures: 72×16 from the front, and 160×80 from the rear for
+The animations are drawn from the app's own scene plan and its packaged art:
+72×16 pixels, each drawn as a separate LED, as on the bar, and without the
+clock. [`screenshots/`](screenshots) holds unscaled captures from a BUSY Bar and
+the BUSY Bar Emulator: 72×16 from the front, and 160×80 from the rear for
 `back-*.png`.
 
 ## Under the hood
@@ -132,9 +137,9 @@ tutorial and reset.
 
 Settings → Scene demo. Turn the wheel through the presets, press Start to change
 scene, and press any other button to return to Settings. The presets are sunny
-day, heat wave, sunset, moonlit night, spring rain, thunderstorm, rainbow, fog,
-autumn wind, snowfall, blizzard, winter night, Halloween, Christmas and
-fireworks.
+day, heat wave, sunset, nightfall with a rising moon, moonlit night, spring
+rain, a thunderstorm at dusk, rainbow, fog, autumn wind, snowfall, blizzard,
+winter night, Halloween, Christmas and fireworks.
 
 The demo requests no forecast and saves only the scene you leave it on. It
 returns to Settings after three minutes without input.

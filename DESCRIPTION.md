@@ -46,7 +46,7 @@ layers, chosen for the weather, the light, the season and the time of day.
 - **Occasional events**: a rainbow after rain, shooting stars, eclipses, and
   fireworks on New Year's Eve and on your country's national day, their colours
   lighting the scene.
-- **Scene demo**: fifteen weather presets, viewable in any scene, from Settings.
+- **Scene demo**: sixteen weather presets, viewable in any scene, from Settings.
 - **Worldwide**: search by city or postal code; local time, °C or °F, 12- or
   24-hour clock, seasons for both hemispheres.
 

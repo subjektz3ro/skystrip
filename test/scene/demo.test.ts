@@ -8,7 +8,8 @@ import { demoInput, DEMO_PRESETS } from "../../shared/scene/demo.ts";
 import { DEFAULT_SCENE_SETTINGS } from "../../shared/model/preferences.ts";
 import { planScene } from "../../shared/scene/plan.ts";
 import { SCENES } from "../../shared/scene/scenes.ts";
-import { inputFor, layerIds, planned, preset } from "../helpers/scene.ts";
+import { LIGHTNING } from "../../shared/scene/effects.ts";
+import { inputFor, layerIds, lightKind, planned, preset } from "../helpers/scene.ts";
 
 test("every demo preset's title fits the front display", () => {
   for (const preset of DEMO_PRESETS) assert.ok(preset.title.length <= 12, preset.title);
@@ -56,4 +57,30 @@ test("a holiday preset is decorated even when that holiday is turned off in Sett
   const off = { ...DEFAULT_SCENE_SETTINGS, christmasWindow: "off", halloweenWindow: "off" };
   const demo = planScene(demoInput(preset("CHRISTMAS"), "house", off)).layers.map((l) => l.id);
   assert.ok(demo.includes("layer-roof"), "the Christmas preset is decorated even with Christmas turned off");
+});
+
+// The dusk and night presets are where the app's own light shows: the moon's
+// light on the ground, and a lightning strike's light on the scene.
+test("the nightfall preset has the night sky's first stars and a full moon rising", () => {
+  const input = inputFor("NIGHTFALL", "forest");
+  assert.equal(input.environment.solarElevation, -12, "the sun 12 degrees down: the first step with stars");
+  const { arc, elevation, horizon } = input.environment.lunar;
+  assert.ok(arc < 0.2 && elevation > horizon, "the moon is up, near where it rises");
+  const ids = layerIds(input);
+  assert.ok(ids.includes("layer-moon") && ids.includes("layer-sky-light"), ids.join(" "));
+  assert.equal(lightKind(input), "lfn", "the moon lights the forest");
+});
+
+test("a preset's full moon stands at mid-sky unless the preset says where", () => {
+  assert.equal(inputFor("MOONLIT", "house").environment.lunar.arc, 0.5);
+  assert.equal(inputFor("WINTER NIGHT", "house").environment.lunar.arc, 0.5);
+  assert.equal(inputFor("NIGHTFALL", "house").environment.lunar.arc, 0.1);
+});
+
+test("the demo's thunderstorm is at dusk, when a strike lights the scene", () => {
+  for (const scene of SCENES) {
+    const storm = inputFor("STORM", scene);
+    assert.ok(storm.environment.solarElevation < 0, "the sun is down");
+    assert.ok(LIGHTNING.light!(storm, LIGHTNING.stage(storm).variants[0]), `${scene}: the strike throws light`);
+  }
 });

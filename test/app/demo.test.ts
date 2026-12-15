@@ -88,7 +88,7 @@ test("the preset on show is described on the rear display", async (t) => {
   const h = await launchDemo(t);
   await h.turn(TO_STORM);
   await h.advance(SCRUB_REST_MS);
-  assert.ok(h.texts("back").includes("Thunderstorm"));
+  assert.ok(h.texts("back").includes("Thunderstorm at dusk"));
 });
 
 test("the demo presets wrap round", async (t) => {
