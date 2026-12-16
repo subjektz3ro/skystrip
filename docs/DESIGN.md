@@ -44,6 +44,21 @@ is a single entry in `SCENE_ART` (`scene/scenery.ts`). Recipe grounds are
 rendered without a sun or moon position, so anything that follows one, such as
 Lakefront's glitter path, is a separate overlay.
 
+The Lakefront's water is part of its ground. A swell runs in to the shore, to
+the right and down the strip, and brightens and darkens the water by up to 27%.
+Each row of water is redrawn on every second frame, the even rows on one frame
+and the odd rows on the next. A crest takes most of a second to cross a pixel,
+so no step shows, and a frame of the animation holds half the lake's pixels,
+which is what lets a swell this deep fit the package. The swell is the same in
+any wind: a second wind state would add about 8 MB.
+
+Every light over the lake lies on the water as a streak toward the viewer: the
+wheel's gondolas, the towers' windows, the sign, and the pier's and the trail's
+lamps. The streaks are part of the water, so each follows its light. The wheel's
+three move as it turns, and stand in three columns, then two, as the gondolas
+pass over one another. A streak's head holds still under its light, and its tail
+wavers by a pixel as ripples pass.
+
 The sun and the moon cross the strip along arcs of their own: the sun by the
 clock, from about 05:30 to 19:30, and the moon by how far it is between rising
 and setting. Both arcs lie in the same 72 pixels, so the two discs can meet on
@@ -119,10 +134,11 @@ night. What differs from that is computed.
 - **The scene's own lamps, fire and windows** give a second layer, from 4
   degrees below the horizon. Their light falls off with the square of distance,
   stops at whatever stands in the way, and shows only against the light already
-  there. Rain wets the ground and the lake's open water reflects each light
-  toward the viewer; a frozen lake reflects nothing. The campfire's light
-  flickers frame by frame with its flames. The TV's light carries the TV picture
-  itself, frame by frame; the House lamp is steady.
+  there. Rain-wet ground reflects each light toward the viewer. The lake's open
+  water does too, from the same hour, in the Lakefront's own ground animation
+  (above); a frozen lake reflects nothing, because the ice covers the water. The
+  campfire's light flickers frame by frame with its flames. The TV's light
+  carries the TV picture itself, frame by frame; the House lamp is steady.
 - **The Forest's fire and tent on snow** are told apart. Snow throws back about
   seven times the light the forest floor does, so beside the fire the eye is
   adapted to the firelight on the snow, not to the dark beyond it: the glow

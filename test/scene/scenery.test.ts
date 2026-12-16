@@ -33,11 +33,11 @@ import {
 // satisfies the same schedule.
 const TELEVISION = {
   id: "layer-window",
-  path: "appmeta/scenes/sadf7dcc12ef22966/00/068.anim",
+  path: "appmeta/scenes/sad6205ae06a8e409/00/068.anim",
   section: "02",
   z: Z.ownLight,
 };
-const BEDTIME_LAMP = { ...TELEVISION, path: "appmeta/scenes/sadf7dcc12ef22966/00/004.anim", section: "39" };
+const BEDTIME_LAMP = { ...TELEVISION, path: "appmeta/scenes/sad6205ae06a8e409/00/004.anim", section: "39" };
 /** The TV playing inside its own light, once the lamps are lit (the light's sources 3 to 5). */
 const TV_IN_ITS_LIGHT = "the TV, inside its light";
 
