@@ -166,7 +166,7 @@ test("every request to the National Weather Service names the app", async (t) =>
   const net = services(t);
   await new WeatherClient().fetch(PLACE);
   for (const which of ["point", "stations", "observation"] as const) {
-    assert.match(net.asked(which)[0].options!.headers!["User-Agent"], /^SkyStrip\//, which);
+    assert.match(net.asked(which)[0].options!.headers!["User-Agent"], /^WeatherStrip\//, which);
   }
 });
 

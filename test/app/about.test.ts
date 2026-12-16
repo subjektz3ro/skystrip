@@ -31,7 +31,7 @@ async function launchAbout(t: TestContext) {
 
 test("About opens on a page for the app itself, with its version", async (t) => {
   const h = await launchAbout(t);
-  assert.ok(h.texts("back").includes("SkyStrip " + manifest.version));
+  assert.ok(h.texts("back").includes("WeatherStrip " + manifest.version));
   assert.ok(h.texts("back").includes("Live weather scenes"));
 });
 

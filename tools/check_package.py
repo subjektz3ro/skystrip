@@ -386,7 +386,8 @@ def read_archive(
                 )
             elif name == "appmeta/settings.json":
                 fail(
-                    "The archive contains appmeta/settings.json. SkyStrip is configured with its "
+                    "The archive contains appmeta/settings.json. WeatherStrip is configured with "
+                    "its "
                     "own on-device editor and must not add a launcher settings page; delete "
                     "src/appmeta/settings.json and rebuild."
                 )
@@ -403,7 +404,8 @@ def check_contents_complete(found: ArchiveContents, expected: dict[str, str], ap
     )
     require(
         not (app / "src/appmeta/settings.json").exists(),
-        "src/appmeta/settings.json exists. SkyStrip is configured with its own on-device editor "
+        "src/appmeta/settings.json exists. WeatherStrip is configured with its own on-device "
+        "editor "
         "and must not add a launcher settings page; delete the file.",
     )
     missing_banks = sorted(set(expected) - found.banks)

@@ -77,7 +77,7 @@ test("while an older scene shows, the age line names the missing Wi-Fi", async (
   assert.ok(!h.texts("front").includes("NO WI-FI"), "the scene stays while its reading is fresh");
 });
 
-test("off Wi-Fi, SkyStrip asks the bar each minute instead of polling, and fetches as soon as it is back", async (t) => {
+test("off Wi-Fi, WeatherStrip asks the bar each minute instead of polling, and fetches as soon as it is back", async (t) => {
   const h = await failedFirstPoll(t, LOOKUP_FAILED, false);
   const polls = h.fetchWeather.mock.callCount();
   const asks = h.wifiChecks();

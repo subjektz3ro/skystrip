@@ -32,9 +32,9 @@ in the BUSY Bar emulator for behaviour that does not depend on timing. See
    shows on the front once there is no reading to draw; a location lookup shows
    NO WI-FI too. Back on Wi-Fi, the scene returns within about a minute of the
    bar rejoining. Check the log for anything beyond the expected DNS errors.
-7. Restart the bar with SkyStrip running. The front may show JOINING WI-FI while
-   the bar joins its network; time the restart to the scene, and check that NO
-   WI-FI does not show on a bar that is joining.
+7. Restart the bar with WeatherStrip running. The front may show JOINING WI-FI
+   while the bar joins its network; time the restart to the scene, and check
+   that NO WI-FI does not show on a bar that is joining.
 
 Report measured values with sample counts and the worst case. A reproducible
 input stall is a defect even when every test passes.

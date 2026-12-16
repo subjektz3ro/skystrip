@@ -320,7 +320,7 @@ test("a throw while the scene behind the readout is chosen is logged, and the re
   const h = await launch(t);
   h.failNextScene();
   await scrubTo(h, 1);
-  assert.deepEqual(h.errors, ["SkyStrip: Scene could not be planned"]);
+  assert.deepEqual(h.errors, ["WeatherStrip: Scene could not be planned"]);
   assert.equal(readingOut(h, "1PM"), false, "a failed planning call cannot leave an orphaned cover");
 });
 

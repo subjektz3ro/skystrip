@@ -1,13 +1,13 @@
-SkyStrip — GPL-3.0-or-later (combined distribution)
+WeatherStrip — GPL-3.0-or-later (combined distribution)
 
-Source and artwork: the SkyStrip authors.
+Source and artwork: the WeatherStrip authors.
 This app is free software under the GNU General Public License version 3,
 or (at your option) any later version. See LICENSE.txt in this package.
-Source: https://github.com/subjektz3ro/skystrip
+Source: https://github.com/subjektz3ro/weatherstrip
 
-The packaged animations are SkyStrip's original artwork, encoded with a port of
+The packaged animations are WeatherStrip's original artwork, encoded with a port of
 BUSY Bar firmware tooling, Copyright 2024-2026 Flipper FZCO, GPL-2.0-or-later.
-SkyStrip's own source files are licensed GPL-2.0-or-later.
+WeatherStrip's own source files are licensed GPL-2.0-or-later.
 
 The astronomy code is mechanically adapted from Astral 3.2, Copyright 2009-2021 Simon
 Kennedy, Apache-2.0, https://github.com/sffjunkie/astral. Original equations

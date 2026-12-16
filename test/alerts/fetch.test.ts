@@ -36,7 +36,7 @@ test("warnings are asked for at the place's point, for actual Severe and Extreme
 test("the request names the app and carries no device certificate", async (t) => {
   const { options } = await request(t);
   assert.equal(options.dispatcher, undefined);
-  assert.match(options.headers["User-Agent"], /^SkyStrip\//);
+  assert.match(options.headers["User-Agent"], /^WeatherStrip\//);
 });
 
 test("a complete reply with no features is an answer: there are no warnings", async (t) => {

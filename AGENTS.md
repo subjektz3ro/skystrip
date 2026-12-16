@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Notes for AI coding agents working on SkyStrip, an app for the BUSY Bar.
+Notes for AI coding agents working on WeatherStrip, an app for the BUSY Bar.
 
 - The app runs in the bar's JerryScript runtime, not Node.js or a browser. Read
   [docs/DESIGN.md](docs/DESIGN.md) before changing anything that draws, stores

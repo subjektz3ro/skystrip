@@ -1,6 +1,6 @@
-# SkyStrip privacy
+# WeatherStrip privacy
 
-SkyStrip runs entirely on your BUSY Bar. It has no account, no analytics, no
+WeatherStrip runs entirely on your BUSY Bar. It has no account, no analytics, no
 advertising and no server of its own. Its author receives nothing from your bar.
 
 ## What is stored on the bar
@@ -19,15 +19,15 @@ Settings → Reset setup erases all of it.
 
 ## What is asked of the bar
 
-When a request fails, SkyStrip asks the bar whether it is on Wi-Fi, to say
+When a request fails, WeatherStrip asks the bar whether it is on Wi-Fi, to say
 whether the bar's Wi-Fi or the internet is to blame, and while the bar is off
 Wi-Fi it asks again once a minute. The bar's answer also names the network and
-the bar's address; SkyStrip keeps only whether the bar is connected, and stores,
-logs and shows none of the rest.
+the bar's address; WeatherStrip keeps only whether the bar is connected, and
+stores, logs and shows none of the rest.
 
 ## What is sent, and to whom
 
-SkyStrip contacts these services directly from the bar. Each sees the bar's
+WeatherStrip contacts these services directly from the bar. Each sees the bar's
 public IP address and applies its own privacy policy.
 
 - **Open-Meteo** ([terms](https://open-meteo.com/en/terms)): the saved

@@ -1,7 +1,7 @@
 # Design notes
 
-SkyStrip runs in the bar's embedded JavaScript runtime (JerryScript). It is not
-Node.js and not a browser, and it shares the bar's CPU and memory with the
+WeatherStrip runs in the bar's embedded JavaScript runtime (JerryScript). It is
+not Node.js and not a browser, and it shares the bar's CPU and memory with the
 firmware and its web server. Most decisions below follow from that.
 
 Paths without a leading directory are relative to `shared/`.
@@ -426,8 +426,8 @@ of location and confirmed absence of NWS coverage.
 
 ## Connection problems are named
 
-When the weather, the warnings or a location lookup fails, SkyStrip says which
-of four things went wrong:
+When the weather, the warnings or a location lookup fails, WeatherStrip says
+which of four things went wrong:
 
 - **The bar is off Wi-Fi.** The scene's front shows NO WI-FI; the rear says "Bar
   is not on Wi-Fi" and "Reconnect it in the bar's settings".
@@ -569,9 +569,9 @@ extend it, so loading and display recovery cannot use up the viewing time.
 The tutorial does not teach Settings. Its wheel press moves practice on, so a
 card about Settings would have to either open Settings or describe a press that
 does something else. Settings is named on the rear wherever a press opens it:
-the first-launch welcome screen and every live scene. The “Welcome to SkyStrip”
-card ends practice: its rear says whether live weather is ready, and the wheel
-or Back goes to live weather.
+the first-launch welcome screen and every live scene. The “Welcome to
+WeatherStrip” card ends practice: its rear says whether live weather is ready,
+and the wheel or Back goes to live weather.
 
 Instructions are amber and results white. Each forecast prompt names the hour it
 previews, counted from the sample's now. Real weather, warning and tree-history
@@ -657,8 +657,8 @@ between launches, before the first statement runs (from the firmware log's
 `[JsRunner] Running script` line to a timestamp at the top of `main.js`).
 Meanwhile the firmware's launch screen stays up and input does nothing. Module
 set-up then takes 1.3–2.4 s and `startApp` about 0.15 s, and the first scene
-appears about 30 s after launch. SkyStrip's code alone, with the data stubbed
-out, parses in 13.5 s, and its data tables alone in under 4.1 s, so parse time
-grows much faster than size. The bundled tables stay in the heap for the life of
-the app. Treat any growth of the script as a risk to launch time and to the
-heap, and measure it on the bar.
+appears about 30 s after launch. WeatherStrip's code alone, with the data
+stubbed out, parses in 13.5 s, and its data tables alone in under 4.1 s, so
+parse time grows much faster than size. The bundled tables stay in the heap for
+the life of the app. Treat any growth of the script as a risk to launch time and
+to the heap, and measure it on the bar.

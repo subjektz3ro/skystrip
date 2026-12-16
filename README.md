@@ -1,6 +1,6 @@
-# SkyStrip
+# WeatherStrip
 
-![SkyStrip logo](branding/skystrip.png)
+![WeatherStrip logo](branding/weatherstrip.png)
 
 A weather app for the [BUSY Bar](https://busy.app) that draws the weather
 outside as a living pixel-art scene. Everything in it comes from the live
@@ -41,8 +41,8 @@ autumn wind and winter snow.
 - A written report of current conditions and the rest of today.
 - Severe weather warnings in the United States and its territories (see
   [Coverage](#coverage)). While a Severe or Extreme warning is in force for your
-  saved place, the bar's LED lights up red on any SkyStrip screen, even after
-  you acknowledge the warning card.
+  saved place, the bar's LED lights up red on any WeatherStrip screen, even
+  after you acknowledge the warning card.
 - Sun and moon positions for your coordinates, with lunar phases, the daytime
   moon and eclipses.
 - Weather effects: lightning, wind-driven rain and snow, lake spray, low cloud,

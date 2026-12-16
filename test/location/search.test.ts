@@ -162,7 +162,7 @@ async function postalRequestOptions(t: TestContext) {
 
 test("a postal search names the app", async (t) => {
   for (const init of await postalRequestOptions(t)) {
-    assert.match((init.headers as Record<string, string>)["User-Agent"], /^SkyStrip\//);
+    assert.match((init.headers as Record<string, string>)["User-Agent"], /^WeatherStrip\//);
   }
 });
 
@@ -269,7 +269,7 @@ async function zipRequestOptions(t: TestContext) {
 }
 
 test("a ZIP lookup names the app", async (t) => {
-  assert.match(((await zipRequestOptions(t)).headers as Record<string, string>)["User-Agent"], /^SkyStrip\//);
+  assert.match(((await zipRequestOptions(t)).headers as Record<string, string>)["User-Agent"], /^WeatherStrip\//);
 });
 
 test("a ZIP lookup is not signed with the device certificate", async (t) => {

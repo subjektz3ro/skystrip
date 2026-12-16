@@ -222,10 +222,10 @@ test("an accepted draw ends the backoff, so the next failure starts from five se
 
 test("clear asks the bar to delete everything the named app has drawn", async (t) => {
   const h = harness(t);
-  const cleared = h.channel.clear("skystrip & co");
+  const cleared = h.channel.clear("weatherstrip & co");
   await Promise.resolve();
   assert.equal(h.requests.length, 1);
-  assert.equal(h.requests[0].url, DRAW_URL + "?application_name=skystrip%20%26%20co");
+  assert.equal(h.requests[0].url, DRAW_URL + "?application_name=weatherstrip%20%26%20co");
   assert.deepEqual(h.requests[0].init, { method: "DELETE" });
   h.requests[0].reply(new Response("{}", { status: 200 }));
   await cleared;
@@ -235,7 +235,7 @@ test("clear asks the bar to delete everything the named app has drawn", async (t
 test("clear waits for the draw in flight, so the two never overlap", async (t) => {
   const h = harness(t);
   const draw = h.channel.draw("{}");
-  const cleared = h.channel.clear("skystrip");
+  const cleared = h.channel.clear("weatherstrip");
   await Promise.resolve();
   assert.equal(h.requests.length, 1, "only the draw has been sent");
   h.requests[0].reply(new Response(null, { status: 200 }));
@@ -249,7 +249,7 @@ test("clear waits for the draw in flight, so the two never overlap", async (t) =
 
 /** Asks the bar to clear the app's drawing, and has the request end as `end` says. */
 async function clearEnding(h: ReturnType<typeof harness>, end: (request: Request) => void) {
-  const cleared = h.channel.clear("skystrip");
+  const cleared = h.channel.clear("weatherstrip");
   await Promise.resolve();
   end(h.requests[0]);
   return cleared;

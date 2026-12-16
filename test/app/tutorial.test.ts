@@ -167,7 +167,7 @@ async function reach(h: AppHarness, step: number) {
 
 const rearStep = (h: AppHarness) => h.texts("back").find((text) => text.startsWith("TUTORIAL "));
 const lastHour = (h: AppHarness) => [10, 14, 17, 21, 10][Number(h.previews.at(-1)!.section) % 5];
-const WELCOME = ["WELCOME TO", "SKYSTRIP"];
+const WELCOME = ["WELCOME TO", "WEATHERSTRIP"];
 
 test("practice begins offline while the real weather request is still pending", async (t) => {
   const reply = deferred<LiveWeather>();
@@ -317,7 +317,7 @@ for (const step of [1, 2, 3, 4, 5]) {
     await h.press(step % 2 ? "ok" : "start");
     assert.equal(rearStep(h), undefined);
     assert.equal(h.scenes.at(-1)!.preview, false);
-    assert.equal(h.unbound(), 0, "exit tutorial leaves SkyStrip running");
+    assert.equal(h.unbound(), 0, "exit tutorial leaves WeatherStrip running");
   });
 }
 

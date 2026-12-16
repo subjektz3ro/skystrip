@@ -1,5 +1,5 @@
-// GENERATED from Astral 3.2 (Apache-2.0) and the SkyStrip authors' eclipse calculation.
-// Copyright 2009-2021 Simon Kennedy; the SkyStrip authors. See NOTICE.txt.
+// GENERATED from Astral 3.2 (Apache-2.0) and the WeatherStrip authors' eclipse calculation.
+// Copyright 2009-2021 Simon Kennedy; the WeatherStrip authors. See NOTICE.txt.
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Original function source sha256:4e4e9efd869732d39c2d341ba843ee59aada61d6cd2ff361089d156d5217ac5a
 import * as py from "../python.js";
