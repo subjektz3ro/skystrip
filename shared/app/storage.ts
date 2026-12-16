@@ -9,14 +9,22 @@ import type { Preferences } from "../model/preferences.ts";
 import { storedScene } from "../scene/scenes.ts";
 import type { SceneName } from "../model/scene.ts";
 import type { FoliageStore } from "../weather/foliage-cache.ts";
+import type { SnowStore } from "../weather/snow-cover.ts";
 
 const PLACE_KEY = "location-v1";
 const SCENE_KEY = "scene-v1";
 const FOLIAGE_KEY = "foliage-v1";
+const SNOW_KEY = "snow-v1";
 
 export const foliageStore: FoliageStore = {
   load: () => readJson(FOLIAGE_KEY),
   save: (value) => localStorage.setItem(FOLIAGE_KEY, JSON.stringify(value)),
+};
+
+/** The lying snow, written only when it changes by a millimetre or more. */
+export const snowStore: SnowStore = {
+  load: () => readJson(SNOW_KEY),
+  save: (value) => localStorage.setItem(SNOW_KEY, JSON.stringify(value)),
 };
 
 function read(key: string): string | null {

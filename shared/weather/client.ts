@@ -20,8 +20,8 @@ import { FOLIAGE_DAYS, parseFoliage } from "./foliage.ts";
 import { foliageCycle, storedFoliage } from "./foliage-cache.ts";
 import type { FoliageStore, SavedFoliage } from "./foliage-cache.ts";
 import { DAY, HOUR, MINUTE, localDay } from "../util/time.ts";
-import { parseSnowRecord, RECORD_HOURS, RECORD_UP_TO_C, reportedSnow, settle } from "./snow-cover.ts";
-import type { ReportedSnow } from "./snow-cover.ts";
+import { parseSnowRecord, RECORD_HOURS, RECORD_UP_TO_C, reportedSnow, settle, storedSnow } from "./snow-cover.ts";
+import type { ReportedSnow, SnowStore } from "./snow-cover.ts";
 
 const MODEL = "https://api.open-meteo.com/v1/forecast";
 const CURRENT =
@@ -160,6 +160,8 @@ interface Cover {
   readAt: number;
   /** A record that failed is not asked for again before this time. */
   retry: number;
+  /** The depth last saved, or -1 before any. */
+  saved: number;
 }
 
 /**
@@ -173,8 +175,11 @@ export class WeatherClient {
   private cover: Cover | null = null;
   private readonly foliageStore?: FoliageStore;
 
-  constructor(foliageStore?: FoliageStore) {
+  private readonly snowStore?: SnowStore;
+
+  constructor(foliageStore?: FoliageStore, snowStore?: SnowStore) {
     this.foliageStore = foliageStore;
+    this.snowStore = snowStore;
   }
 
   /** Reset and location changes drop the in-memory stage and lying snow, with pending weather. */
@@ -185,8 +190,34 @@ export class WeatherClient {
 
   private coverFor(place: Place): Cover {
     const key = pointKey(place);
-    if (this.cover?.key !== key) this.cover = { key, lying: 0, at: 0, readAt: 0, retry: 0 };
+    if (this.cover?.key !== key) {
+      let saved = null;
+      try {
+        saved = storedSnow(this.snowStore?.load(), key, Date.now());
+      } catch {
+        // Storage is optional: without it the record supplies the snow a few seconds later.
+      }
+      this.cover = {
+        key,
+        lying: saved?.lying ?? 0,
+        at: saved?.at ?? 0,
+        readAt: 0,
+        retry: 0,
+        saved: saved?.lying ?? -1,
+      };
+    }
     return this.cover;
+  }
+
+  /** Saves the lying snow once it changes by a millimetre or more: flash is rarely written. */
+  private keep(cover: Cover): void {
+    if (Math.abs(cover.lying - cover.saved) < 0.001) return;
+    cover.saved = cover.lying;
+    try {
+      this.snowStore?.save({ key: cover.key, lying: cover.lying, at: cover.at });
+    } catch {
+      // A failed write is not retried until the snow changes again.
+    }
   }
 
   /**
@@ -219,6 +250,7 @@ export class WeatherClient {
         cover.readAt = now;
         // The record runs up to the hour underway, so no time has passed since.
         cover.lying = settle(live.model, live.reportedSnow, before, 0);
+        this.keep(cover);
       }
     } catch {
       if (valid()) cover.retry = now + SNOW_RECORD_RETRY_MS;
@@ -397,6 +429,7 @@ export class WeatherClient {
     const now = Date.now();
     cover.lying = settle(model, reported, cover.lying, Math.max(0, now - cover.at) / HOUR);
     cover.at = now;
+    this.keep(cover);
     return {
       model,
       station,

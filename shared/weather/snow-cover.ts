@@ -69,6 +69,26 @@ export function parseSnowRecord(value: unknown, now: number): number | null {
   return lying;
 }
 
+/** The snow lying at a place, saved so a restart draws it before the record is read. */
+export interface SavedSnow {
+  key: string;
+  lying: number;
+  at: number;
+}
+
+export interface SnowStore {
+  load(): unknown;
+  save(value: SavedSnow): void;
+}
+
+/** The saved snow for `key`, if it is plausible and from the last seven days. */
+export function storedSnow(value: unknown, key: string, now: number): SavedSnow | null {
+  const data = record(value);
+  const lying = within(data.lying, ...PLAUSIBLE.snowDepthM);
+  const at = within(data.at, now - RECORD_HOURS * HOUR, now);
+  return data.key === key && lying !== null && at !== null ? { key, lying, at } : null;
+}
+
 /** The snow depths a snapshot's reading and hours hold, in metres; null where there is no scene. */
 export interface ReportedSnow {
   current: number | null;

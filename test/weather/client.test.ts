@@ -6,6 +6,7 @@ import test from "node:test";
 import type { TestContext } from "node:test";
 import { WeatherClient } from "../../shared/weather/client.ts";
 import type { FoliageStore, SavedFoliage } from "../../shared/weather/foliage-cache.ts";
+import type { SnowStore } from "../../shared/weather/snow-cover.ts";
 import { liveScene } from "../../shared/weather/current.ts";
 import { DAY, HOUR, MINUTE, localDay } from "../../shared/util/time.ts";
 import { PLACE } from "../helpers/weather.ts";
@@ -969,4 +970,84 @@ test("a reading with no scene asks for no record", async (t) => {
   assert.equal(live.model.scene, null);
   await client.refreshSnowCover(PLACE, live);
   assert.equal(net.asked("record").length, 0);
+});
+
+// --- The lying snow is kept across a restart --------------------------------------
+
+/** A saved-snow store in memory, counting its writes. */
+function rememberedSnow(initial: unknown = null) {
+  let value: unknown = initial;
+  const writes: unknown[] = [];
+  const store: SnowStore = {
+    load: () => value,
+    save(next) {
+      writes.push(next);
+      value = JSON.parse(JSON.stringify(next));
+    },
+  };
+  return { store, writes, value: () => value };
+}
+
+test("the first poll after a restart draws the snow kept before it, before any record is read", async (t) => {
+  const net = services(t);
+  net.reply.model = () => answer(frost(0));
+  net.reply.record = () => answer(snowRecord(DROPPED));
+  const saved = rememberedSnow();
+  await polled(new WeatherClient(undefined, saved.store));
+  const restarted = new WeatherClient(undefined, saved.store);
+  assert.equal((await restarted.fetch(PLACE)).model.scene?.snow_depth_m, 0.06);
+  assert.equal(net.asked("record").length, 1, "the restarted client has not asked for the record yet");
+});
+
+test("saved snow melts for the time the app was off, at the temperature found on return", async (t) => {
+  services(t).reply.model = () => answer(frost(0, 2));
+  const saved = rememberedSnow({ key: "41.9742,-87.9073", lying: 0.06, at: Date.now() - 3 * HOUR });
+  const depth = (await new WeatherClient(undefined, saved.store).fetch(PLACE)).model.scene?.snow_depth_m ?? NaN;
+  assert.ok(Math.abs(depth - 0.048) < 1e-6, String(depth));
+});
+
+for (const [name, value] of [
+  ["for another place", { key: "45.5000,-93.2000", lying: 0.06, at: Date.now() - HOUR }],
+  ["older than seven days", { key: "41.9742,-87.9073", lying: 0.06, at: Date.now() - 8 * DAY }],
+  ["from the future", { key: "41.9742,-87.9073", lying: 0.06, at: Date.now() + HOUR }],
+  ["of an impossible depth", { key: "41.9742,-87.9073", lying: 99, at: Date.now() - HOUR }],
+  ["that is not a record", "snow"],
+] as const) {
+  test(`saved snow ${name} is not used`, async (t) => {
+    services(t).reply.model = () => answer(frost(0));
+    const saved = rememberedSnow(value);
+    assert.equal((await new WeatherClient(undefined, saved.store).fetch(PLACE)).model.scene?.snow_depth_m, 0);
+  });
+}
+
+test("the saved snow is written only when it changes by a millimetre or more", async (t) => {
+  const time = clock(t);
+  const net = services(t);
+  net.reply.model = () => answer(frost(0.06));
+  const saved = rememberedSnow();
+  const client = new WeatherClient(undefined, saved.store);
+  await polled(client);
+  assert.equal(saved.writes.length, 1);
+  for (let i = 0; i < 4; i++) {
+    time.pass(15 * MINUTE);
+    await polled(client);
+  }
+  assert.equal(saved.writes.length, 1, "unchanged snow is not written again");
+  time.pass(15 * MINUTE);
+  net.reply.model = () => answer(frost(0.12));
+  await polled(client);
+  assert.equal(saved.writes.length, 2);
+});
+
+test("a store that fails to read or write does not withhold the weather", async (t) => {
+  services(t).reply.model = () => answer(frost(0.06));
+  const store: SnowStore = {
+    load() {
+      throw Error("Storage unreadable");
+    },
+    save() {
+      throw Error("Storage full");
+    },
+  };
+  assert.equal((await polled(new WeatherClient(undefined, store))).model.scene?.snow_depth_m, 0.06);
 });

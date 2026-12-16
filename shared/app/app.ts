@@ -25,7 +25,7 @@ import { tutorialSettled, tutorialTick } from "./modes/tutorial.ts";
 import { suggestedPreferences } from "./location-flow.ts";
 import { createPainter } from "./painter.ts";
 import { initialState, showsScene } from "./state.ts";
-import { foliageStore, loadProfile } from "./storage.ts";
+import { foliageStore, loadProfile, snowStore } from "./storage.ts";
 import { stopAlertTimer, syncAlert } from "./warnings.ts";
 
 const TICK_MS = 1000;
@@ -56,7 +56,7 @@ export interface AppServices {
 const BAR_SERVICES: AppServices = {
   channel: (log) => new DisplayChannel(log),
   engine: (channel, change, log) => new SceneEngine(APP_ID, channel, change, log),
-  weatherClient: () => new WeatherClient(foliageStore),
+  weatherClient: () => new WeatherClient(foliageStore, snowStore),
   locations: () => new LocationClient(),
   wifi: barWifi,
 };
