@@ -55,11 +55,40 @@ function observation() {
 
 const answer = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 
-type Endpoint = "history" | "model" | "point" | "stations" | "observation";
+/** An Open-Meteo reply with a reading taken just now, in frost, with the given snow depth. */
+function frost(depth: number, temperature = -2) {
+  const reply = model();
+  return { ...reply, current: { ...reply.current, temperature_2m: temperature, snow_depth: depth } };
+}
+
+/** The service's hourly record up to the hour underway: [°C, metres of snow], oldest first. */
+function snowRecord(rows: [number, number][]) {
+  const last = Math.floor(Date.now() / HOUR) * HOUR;
+  return {
+    utc_offset_seconds: -21600,
+    hourly: {
+      time: rows.map((_, i) => (last - (rows.length - 1 - i) * HOUR) / 1000),
+      temperature_2m: rows.map((row) => row[0]),
+      snow_depth: rows.map((row) => row[1]),
+    },
+  };
+}
+
+/** Six centimetres that fell in frost, which the service then stopped reporting. */
+const DROPPED: [number, number][] = [
+  [1, 0],
+  [-1, 0.06],
+  [-2, 0.06],
+  [-2, 0.03],
+  [-2, 0],
+];
+
+type Endpoint = "history" | "record" | "model" | "point" | "stations" | "observation";
 
 /** Which of the requests a poll can make `url` is. */
 function endpoint(url: string): Endpoint {
   if (url.startsWith("https://historical-forecast-api.open-meteo.com/")) return "history";
+  if (url.startsWith("https://api.open-meteo.com/") && url.includes("past_hours=")) return "record";
   if (url.startsWith("https://api.open-meteo.com/")) return "model";
   if (url.includes("/points/")) return "point";
   if (url.includes("/gridpoints/")) return "stations";
@@ -81,6 +110,7 @@ function services(t: TestContext) {
   const reply: Record<Endpoint, () => Response | Promise<Response>> = {
     model: () => answer(model()),
     history: () => answer(history()),
+    record: () => answer(snowRecord([[-2, 0]])),
     point: () => answer({ properties: { timeZone: "America/Chicago", observationStations: STATION_LIST } }),
     stations: () => answer({ features: [{ properties: { stationIdentifier: "KORD" } }] }),
     observation: () => answer(observation()),
@@ -738,4 +768,205 @@ test("moving the clock backwards drops a future in-memory stage", async (t) => {
   pass(-2 * DAY);
   net.reply.history = () => answer(history(24));
   assert.equal((await refreshed(client)).foliage, 1);
+});
+
+// --- Lying snow stays while it freezes ---------------------------------------------
+
+/** A poll and the optional job that follows it. */
+async function polled(client: WeatherClient, place = PLACE) {
+  const live = await client.fetch(place);
+  await client.refreshSnowCover(place, live);
+  return live;
+}
+
+test("snow the service stops reporting in frost is kept from its own record", async (t) => {
+  const net = services(t);
+  net.reply.model = () => answer(frost(0));
+  net.reply.record = () => answer(snowRecord(DROPPED));
+  const client = new WeatherClient();
+  const live = await client.fetch(PLACE);
+  assert.equal(live.model.scene?.snow_depth_m, 0, "the weather is usable before the record is read");
+  await client.refreshSnowCover(PLACE, live);
+  assert.equal(live.model.scene?.snow_depth_m, 0.06);
+});
+
+test("the record asked for is the last seven days of hourly temperature and snow depth", async (t) => {
+  const net = services(t);
+  net.reply.model = () => answer(frost(0));
+  await polled(new WeatherClient());
+  const url = new URL(net.asked("record")[0].url);
+  assert.equal(url.origin + url.pathname, "https://api.open-meteo.com/v1/forecast");
+  const query = url.searchParams;
+  assert.equal(query.get("latitude"), String(PLACE.lat));
+  assert.equal(query.get("longitude"), String(PLACE.lon));
+  assert.equal(query.get("hourly"), "temperature_2m,snow_depth");
+  assert.equal(query.get("past_hours"), "168");
+  assert.equal(query.get("forecast_hours"), "1");
+  assert.equal(query.get("timeformat"), "unixtime");
+  assert.equal(query.get("temperature_unit"), "celsius");
+  assert.equal(net.asked("record")[0].options?.dispatcher, undefined, "without the device certificate");
+});
+
+test("warmer than 3 degrees no record is asked for, and the service's depth is drawn", async (t) => {
+  const net = services(t);
+  net.reply.model = () => answer(frost(0.02, 3.1));
+  const live = await polled(new WeatherClient());
+  assert.equal(net.asked("record").length, 0);
+  assert.equal(live.model.scene?.snow_depth_m, 0.02);
+});
+
+test("just above freezing the record is still read, and its snow still lies", async (t) => {
+  const net = services(t);
+  net.reply.model = () => answer(frost(0, 3));
+  net.reply.record = () => answer(snowRecord(DROPPED));
+  const live = await polled(new WeatherClient());
+  assert.equal(net.asked("record").length, 1);
+  assert.equal(live.model.scene?.snow_depth_m, 0.06);
+});
+
+test("the record is read at most once an hour", async (t) => {
+  const time = clock(t);
+  const net = services(t);
+  net.reply.model = () => answer(frost(0));
+  const client = new WeatherClient();
+  await polled(client);
+  time.pass(59 * MINUTE);
+  await polled(client);
+  assert.equal(net.asked("record").length, 1);
+  time.pass(MINUTE);
+  await polled(client);
+  assert.equal(net.asked("record").length, 2);
+});
+
+test("between records each poll keeps the snow that lay at the one before", async (t) => {
+  const time = clock(t);
+  const net = services(t);
+  net.reply.model = () => answer(frost(0));
+  net.reply.record = () => answer(snowRecord(DROPPED));
+  const client = new WeatherClient();
+  await polled(client);
+  time.pass(10 * MINUTE);
+  const next = await client.fetch(PLACE);
+  assert.equal(next.model.scene?.snow_depth_m, 0.06, "at once, with no request of its own");
+  assert.equal(net.asked("record").length, 1);
+});
+
+test("a poll above freezing melts what was kept for the time since the poll before", async (t) => {
+  const time = clock(t);
+  const net = services(t);
+  net.reply.model = () => answer(frost(0));
+  net.reply.record = () => answer(snowRecord(DROPPED));
+  const client = new WeatherClient();
+  await polled(client);
+  time.pass(15 * MINUTE);
+  net.reply.model = () => answer(frost(0, 2));
+  // A quarter of an hour at 2 degrees melts a millimetre.
+  const thawing = (await client.fetch(PLACE)).model.scene?.snow_depth_m ?? NaN;
+  assert.ok(Math.abs(thawing - 0.059) < 1e-6, String(thawing));
+  time.pass(45 * MINUTE);
+  net.reply.model = () => answer(frost(0, 40));
+  assert.equal((await client.fetch(PLACE)).model.scene?.snow_depth_m, 0, "45 minutes at 40 degrees melt the rest");
+  time.pass(15 * MINUTE);
+  net.reply.model = () => answer(frost(0));
+  assert.equal((await client.fetch(PLACE)).model.scene?.snow_depth_m, 0, "frost after the thaw has nothing to keep");
+});
+
+test("new snow in frost is drawn as the service reports it, and then kept", async (t) => {
+  const time = clock(t);
+  const net = services(t);
+  net.reply.model = () => answer(frost(0.12));
+  const client = new WeatherClient();
+  assert.equal((await polled(client)).model.scene?.snow_depth_m, 0.12);
+  time.pass(10 * MINUTE);
+  net.reply.model = () => answer(frost(0));
+  assert.equal((await client.fetch(PLACE)).model.scene?.snow_depth_m, 0.12);
+});
+
+for (const [name, reply] of [
+  ["fails", () => answer({}, 503)],
+  ["cannot be read", () => answer({ hourly: {} })],
+] as const) {
+  test(`a record that ${name} keeps what was known and is asked for again after ten minutes`, async (t) => {
+    const time = clock(t);
+    const net = services(t);
+    net.reply.model = () => answer(frost(0));
+    net.reply.record = () => answer(snowRecord(DROPPED));
+    const client = new WeatherClient();
+    await polled(client);
+    time.pass(HOUR);
+    net.reply.record = reply;
+    assert.equal((await polled(client)).model.scene?.snow_depth_m, 0.06);
+    assert.equal(net.asked("record").length, 2);
+    time.pass(9 * MINUTE);
+    await polled(client);
+    assert.equal(net.asked("record").length, 2, "not before ten minutes have passed");
+    time.pass(MINUTE);
+    net.reply.record = () => answer(snowRecord([[-2, 0]]));
+    assert.equal((await polled(client)).model.scene?.snow_depth_m, 0, "the record read at last says no snow lies");
+    assert.equal(net.asked("record").length, 3);
+  });
+}
+
+test("lying snow is never carried to another place", async (t) => {
+  const net = services(t);
+  net.reply.model = () => answer(frost(0));
+  net.reply.record = () => answer(snowRecord(DROPPED));
+  const client = new WeatherClient();
+  await polled(client);
+  const elsewhere = { ...PLACE, lat: 45.5, lon: -93.2 };
+  net.reply.record = () => answer(snowRecord([[-2, 0]]));
+  assert.equal((await client.fetch(elsewhere)).model.scene?.snow_depth_m, 0);
+  await polled(client, elsewhere);
+  assert.equal(net.asked("record").length, 2, "the new place's own record is read at once");
+});
+
+test("Reset forgets the lying snow", async (t) => {
+  const net = services(t);
+  net.reply.model = () => answer(frost(0));
+  net.reply.record = () => answer(snowRecord(DROPPED));
+  const client = new WeatherClient();
+  await polled(client);
+  client.forgetFoliage();
+  assert.equal((await client.fetch(PLACE)).model.scene?.snow_depth_m, 0);
+});
+
+test("a cancelled job asks for no record", async (t) => {
+  const net = services(t);
+  net.reply.model = () => answer(frost(0));
+  const client = new WeatherClient();
+  const live = await client.fetch(PLACE);
+  await client.refreshSnowCover(PLACE, live, () => false);
+  assert.equal(net.asked("record").length, 0);
+});
+
+for (const success of [true, false]) {
+  test(`a job cancelled while the record is asked for leaves ${success ? "the snapshot" : "the next request's time"} alone`, async (t) => {
+    const net = services(t);
+    net.reply.model = () => answer(frost(0));
+    let wanted = true;
+    net.reply.record = () => {
+      wanted = false;
+      return success ? answer(snowRecord(DROPPED)) : answer({}, 503);
+    };
+    const client = new WeatherClient();
+    const live = await client.fetch(PLACE);
+    await client.refreshSnowCover(PLACE, live, () => wanted);
+    assert.equal(live.model.scene?.snow_depth_m, 0);
+    wanted = true;
+    net.reply.record = () => answer(snowRecord(DROPPED));
+    await client.refreshSnowCover(PLACE, live);
+    assert.equal(net.asked("record").length, 2, "the record is asked for again at once");
+    assert.equal(live.model.scene?.snow_depth_m, 0.06);
+  });
+}
+
+test("a reading with no scene asks for no record", async (t) => {
+  const net = services(t);
+  const reply = frost(0);
+  net.reply.model = () => answer({ ...reply, current: { ...reply.current, visibility: null } });
+  const client = new WeatherClient();
+  const live = await client.fetch(PLACE);
+  assert.equal(live.model.scene, null);
+  await client.refreshSnowCover(PLACE, live);
+  assert.equal(net.asked("record").length, 0);
 });

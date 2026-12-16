@@ -249,11 +249,17 @@ async function wifiCheck(app: App, valid: StillValid): Promise<void> {
   else connectionLost(app, wifi === "joining" ? "joining" : "wifi");
 }
 
+/**
+ * The optional work after a poll: the daily history behind the trees and the
+ * lake's ice, then, in frost, the hourly record that says what snow still lies.
+ * Each asks the service only when its own answer has gone stale.
+ */
 async function foliage(app: App, valid: StillValid, place: Place): Promise<void> {
   app.refresh.foliagePending = false;
   const live = app.live;
   if (!live) return;
   await app.weatherClient.refreshFoliage(place, live, valid);
+  await app.weatherClient.refreshSnowCover(place, live, valid);
   if (valid()) updateScene(app);
 }
 

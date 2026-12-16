@@ -85,7 +85,9 @@ the BUSY Bar Emulator: 72×16 from the front, and 160×80 from the rear for
   ephemeris generated from Astral.
 - **Weather:** Open-Meteo forecasts and temperature history, and in the US the
   nearest National Weather Service station. Every reading is validated and
-  expires after two hours.
+  expires after two hours. Lying snow stays while it freezes: in frost the scene
+  keeps the deepest snow Open-Meteo has reported, by its hourly record of the
+  last seven days, and above freezing the snow goes no faster than it can melt.
 - **Warnings:** a streaming parser for the National Weather Service alert feed,
   within a fixed memory budget.
 - **Time and seasons:** local time from bundled IANA time-zone tables, since the
@@ -169,8 +171,9 @@ a small tree-stage cache. Reset setup erases all of it.
 
 Sent from the bar:
 
-- the saved coordinates, to Open-Meteo for weather and temperature history, and
-  to the National Weather Service for places in its coverage;
+- the saved coordinates, to Open-Meteo for weather, temperature history and, at
+  3 °C or colder, the last week's snow record, and to the National Weather
+  Service for places in its coverage;
 - typed search text and the chosen country, when searching for a place;
 - for automatic location only, one request signed with the bar's device
   certificate, containing no coordinates.

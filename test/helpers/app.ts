@@ -323,6 +323,7 @@ function fakeServices(t: TestContext) {
   const client = new WeatherClient();
   const fetchWeather = t.mock.method(client, "fetch", async () => weather(Date.now(), undefined, conditions));
   const refreshFoliage = t.mock.method(client, "refreshFoliage", async () => {});
+  const refreshSnowCover = t.mock.method(client, "refreshSnowCover", async () => {});
   const metadata = t.mock.method(client, "metadata", () => ({ coverage: false, timezone: null }));
   const fetch = t.mock.method(globalThis, "fetch", async () => {
     throw Error("Unexpected external request");
@@ -331,6 +332,7 @@ function fakeServices(t: TestContext) {
     client,
     fetchWeather,
     refreshFoliage,
+    refreshSnowCover,
     metadata,
     fetch,
     setConditions(value: Partial<SceneWeather>) {
@@ -440,6 +442,8 @@ export function appHarness(t: TestContext, options: AppHarnessOptions = {}) {
      */
     fetchWeather: services.fetchWeather,
     refreshFoliage: services.refreshFoliage,
+    /** The mocked `WeatherClient.refreshSnowCover`: no record is read unless a test replaces it. */
+    refreshSnowCover: services.refreshSnowCover,
     /**
      * The mocked `WeatherClient.metadata`: no warnings coverage by default, so
      * nothing polls for alerts.

@@ -2,6 +2,8 @@
 // Fetches the weather for a place: one Open-Meteo request for current
 // conditions and the hourly forecast, plus, in the US, the nearest National
 // Weather Service station for what a model cannot see, such as smoke or fog.
+// Two optional jobs follow a poll: the daily history behind the trees and the
+// lake's ice, and, in frost, the hourly record that says what snow still lies.
 import { timezoneName } from "../location/names.ts";
 import { discardBody, SMALL_RESPONSE_BYTES, smallJson } from "../util/stream.ts";
 import { parseModelWeather } from "./open-meteo.ts";
@@ -18,6 +20,8 @@ import { FOLIAGE_DAYS, parseFoliage } from "./foliage.ts";
 import { foliageCycle, storedFoliage } from "./foliage-cache.ts";
 import type { FoliageStore, SavedFoliage } from "./foliage-cache.ts";
 import { DAY, HOUR, MINUTE, localDay } from "../util/time.ts";
+import { parseSnowRecord, RECORD_HOURS, RECORD_UP_TO_C, reportedSnow, settle } from "./snow-cover.ts";
+import type { ReportedSnow } from "./snow-cover.ts";
 
 const MODEL = "https://api.open-meteo.com/v1/forecast";
 const CURRENT =
@@ -32,6 +36,13 @@ const SUPERSEDED = "Weather request superseded";
  * and quality flags.
  */
 const MAX_OBSERVATION_BYTES = 24576;
+
+/** Seven days of hourly times, temperatures and depths come to about 4 KB. */
+const MAX_SNOW_RECORD_BYTES = 8192;
+/** How often the snow record is read while it is cold enough for snow to lie. */
+const SNOW_RECORD_EVERY_MS = HOUR;
+/** How soon a record that failed is asked for again. */
+const SNOW_RECORD_RETRY_MS = 10 * MINUTE;
 
 /** How long a place's station and coverage are remembered. */
 const DISCOVERY_LIFETIME_MS = 24 * HOUR;
@@ -103,6 +114,11 @@ export interface LiveWeather {
   foliage?: Foliage;
   /** The lakefront's lake is frozen over, from the same daily history as `foliage`. */
   frozen?: boolean;
+  /**
+   * The snow depths as the service reported them. The model's reading and
+   * hours hold the snow that lies instead, which in frost can be deeper.
+   */
+  reportedSnow?: ReportedSnow;
 }
 
 /** What the National Weather Service said about a point. */
@@ -133,6 +149,19 @@ interface Leaves {
   savedFrozen: boolean;
 }
 
+/** The snow lying at one place, carried from poll to poll. */
+interface Cover {
+  key: string;
+  /** The snow lying after the latest reading, in metres. */
+  lying: number;
+  /** When that reading was taken; 0 before the first. */
+  at: number;
+  /** When the hourly record was last read; 0 before the first time. */
+  readAt: number;
+  /** A record that failed is not asked for again before this time. */
+  retry: number;
+}
+
 /**
  * Fetches weather for one place at a time, remembering which station serves
  * it so that only the first poll has to ask.
@@ -141,15 +170,59 @@ export class WeatherClient {
   private discovery: Discovery | null = null;
   private lastPlace = "";
   private leaves: Leaves | null = null;
+  private cover: Cover | null = null;
   private readonly foliageStore?: FoliageStore;
 
   constructor(foliageStore?: FoliageStore) {
     this.foliageStore = foliageStore;
   }
 
-  /** Reset and location changes drop the in-memory stage as well as pending weather. */
+  /** Reset and location changes drop the in-memory stage and lying snow, with pending weather. */
   forgetFoliage(): void {
     this.leaves = null;
+    this.cover = null;
+  }
+
+  private coverFor(place: Place): Cover {
+    const key = pointKey(place);
+    if (this.cover?.key !== key) this.cover = { key, lying: 0, at: 0, readAt: 0, retry: 0 };
+    return this.cover;
+  }
+
+  /**
+   * A separate optional job: what snow lies. The forecast model can stop
+   * reporting snow that is still on the ground, so while it is cold enough for
+   * snow to lie the service's hourly record of the last seven days is read, at
+   * most once an hour, and the snow that lies by that record is laid on the
+   * snapshot (`snow-cover.ts`). Between records each poll carries it on
+   * (`fetch`). A record that fails or cannot be read leaves what is known and
+   * is asked for again after ten minutes.
+   */
+  async refreshSnowCover(place: Place, live: LiveWeather, valid: () => boolean = () => true): Promise<void> {
+    const scene = live.model.scene;
+    if (!valid() || !scene || !live.reportedSnow || scene.temp_c > RECORD_UP_TO_C) return;
+    const now = Date.now();
+    const cover = this.coverFor(place);
+    if (now - cover.readAt < SNOW_RECORD_EVERY_MS || now < cover.retry) return;
+    try {
+      const before = parseSnowRecord(
+        await getJson(
+          "Open-Meteo",
+          `${MODEL}?latitude=${place.lat}&longitude=${place.lon}&hourly=temperature_2m,snow_depth` +
+            `&past_hours=${RECORD_HOURS}&forecast_hours=1&timezone=auto&timeformat=unixtime&temperature_unit=celsius`,
+          MAX_SNOW_RECORD_BYTES,
+        ),
+        now,
+      );
+      if (before === null) throw new Error("Snow record unreadable");
+      if (valid()) {
+        cover.readAt = now;
+        // The record runs up to the hour underway, so no time has passed since.
+        cover.lying = settle(live.model, live.reportedSnow, before, 0);
+      }
+    } catch {
+      if (valid()) cover.retry = now + SNOW_RECORD_RETRY_MS;
+    }
   }
 
   private leavesFor(place: Place, model: ModelSnapshot): Leaves {
@@ -318,6 +391,19 @@ export class WeatherClient {
     if (!valid()) throw new Error(SUPERSEDED);
     // The tropics keep their leaves and never freeze.
     const leaves = Math.abs(place.lat) < TROPIC ? null : this.leavesFor(place, model);
-    return { model, station, fetchedAt: Date.now(), foliage: leaves ? leaves.stage : LEAF, frozen: !!leaves?.frozen };
+    // The snow that lay at the last poll still lies, less what a thaw has melted since.
+    const reported = reportedSnow(model);
+    const cover = this.coverFor(place);
+    const now = Date.now();
+    cover.lying = settle(model, reported, cover.lying, Math.max(0, now - cover.at) / HOUR);
+    cover.at = now;
+    return {
+      model,
+      station,
+      fetchedAt: Date.now(),
+      foliage: leaves ? leaves.stage : LEAF,
+      frozen: !!leaves?.frozen,
+      reportedSnow: reported,
+    };
   }
 }

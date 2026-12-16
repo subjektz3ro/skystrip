@@ -38,7 +38,12 @@ public IP address and applies its own privacy policy.
   job after weather and any due warning check, on launch or a location change,
   then once per local day while viewing a scene, report or tutorial. A failed
   history request is retried no sooner than six hours later. A saved stage for
-  the same place and growing cycle is used while history is unavailable.
+  the same place and growing cycle is used while history is unavailable. While
+  it is 3 °C or colder at the saved place, the same coordinates also go to
+  `api.open-meteo.com` once an hour for the last seven days of hourly
+  temperature and snow depth, to tell whether snow the forecast has stopped
+  reporting still lies. This runs in the same background job, and a failed
+  request is retried no sooner than ten minutes later.
 - **US National Weather Service** ([privacy](https://www.weather.gov/privacy)):
   the saved coordinates, to 4 decimal places, every 3 minutes for warnings, and
   to find the nearest station: when the app starts, then once a day, or with

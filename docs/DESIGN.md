@@ -360,11 +360,23 @@ and the light layers brighten it under the moon and beside a fire or a window.
 Each scene's art names its own snowy surfaces, so snow on a pine's crown moves
 with the crown in a wind. Settled snow glistens: on each snowy surface one mark,
 two in deep snow, flares into a small cross of light once per eight-second loop.
-The flares are part of the snowy ground art, so they cost no draws or timers,
-and their arms are half-transparent white that brightens whatever lies beneath.
-They show in any weather: every weather style shares one snowy ground, and
-splitting it by weather would add about 12 KB to the bundled catalog index, more
-than the script limit allows.
+
+Lying snow stays while it freezes (`weather/snow-cover.ts`). The reported depth
+is the forecast model's, and a new model run can drop it from one hour to the
+next while the air stays below freezing: on December 15, 2026 it went from 3 cm
+to none at -1.9 °C at a Chicago test location, with the snow still on the
+ground. So in frost the scene keeps the deepest snow the service has reported.
+Above 0 °C the snow goes no faster than a thaw can melt it, 2 mm an hour for
+each degree: an hour at 0.5 °C takes a millimetre, and six hours at 5 °C take 6
+cm. A deeper report is taken at once, and the reported depth is always the least
+that lies. Each poll carries the lying snow on to the next. Once an hour, while
+it is 3 °C or colder, the app also reads the service's hourly record of
+temperature and snow depth for the last seven days, about 4 KB, in the optional
+job that follows a poll. The record makes the rule hold across a restart, and
+gives up snow the service has not reported for a week. The forecast's hours take
+the rule in turn, so the hours ahead keep the snow until the forecast thaws it.
+Two things are lost: snow that settles in frost does not get shallower, and snow
+the service was wrong to report stays until it has had thaw enough to melt.
 
 The same daily history freezes the Lakefront's lake. When each of the last seven
 complete days averaged below 0 °C and the week -5 °C or colder, an ice sheet
