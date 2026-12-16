@@ -2,13 +2,20 @@
 
 ![WeatherStrip logo](branding/weatherstrip.png)
 
-A weather app for the [BUSY Bar](https://busy.app) that draws the weather
-outside as a living pixel-art scene. Everything in it comes from the live
-conditions where you are: rain and snow, cloud and stars, fog, the wind's
-strength and direction, snow on the ground, and a sun and moon that rise and set
-close to their real times. Their light falls on the scene: shadows turn and
-stretch with the sun, moonlight changes with the phase, and windows and lamps
-light the ground after dark. Read it the way you would glance out of a window.
+A weather app for the [BUSY Bar](https://busy.app): a window onto the weather
+where you are. It paints one small pixel-art landscape, live, and keeps painting
+it all day and all year.
+
+- **Through the day** the sun crosses the sky and the shadows turn with it. Dusk
+  colours the clouds, the stars come out, the moon rises in its real phase, and
+  windows and lamps light the ground after dark.
+- **Through the year** the trees bud, turn and go bare with your local
+  temperatures. Snow settles as deep as it lies outside and stays while it
+  freezes, and a hard week of frost ices the lake.
+- **Right now**, whatever the sky is doing outside, it does in the scene: rain,
+  fog, wind from a breeze to a gale, a thunderstorm with lightning.
+- **Want to know if it will rain at 4 PM?** Turn the wheel: the scene shows the
+  forecast weather for each hour ahead.
 
 It runs entirely on the bar, anywhere in the world, with no account, API key or
 companion service.
@@ -166,8 +173,9 @@ force until they expire.
 ## Data and privacy
 
 Stored on the bar, in per-app storage: one place (name, coordinates and, where
-known, ZIP, country and time zone), display preferences, the selected scene, and
-a small tree-stage cache. Reset setup erases all of it.
+known, ZIP, country and time zone), display preferences, the selected scene, a
+small tree-stage cache and the depth of the snow lying there. Reset setup erases
+all of it.
 
 Sent from the bar:
 

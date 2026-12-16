@@ -13,7 +13,10 @@ In the bar's per-app storage, and nowhere else:
 - the scene you last chose;
 - one tree-stage cache: the last confirmed stage, its local date and the
   associated coordinates rounded to four decimal places. It is written
-  automatically only when the stage, place or growing cycle changes.
+  automatically only when the stage, place or growing cycle changes;
+- the snow lying at your place: its depth, the time it was saved and the same
+  rounded coordinates, so a restart draws it at once. It is written only when
+  the depth changes by a millimetre or more, and ignored after seven days.
 
 Settings → Reset setup erases all of it.
 
