@@ -14,6 +14,10 @@ it all day and all year.
   freezes, and a hard week of frost ices the lake.
 - **Right now**, whatever the sky is doing outside, it does in the scene: rain,
   fog, wind from a breeze to a gale, a thunderstorm with lightning.
+- **The picture is the data.** Every part of the scene is a reading you can see:
+  how cloudy it is, how hard it rains or snows, the wind's strength and
+  direction, how far you can see, how deep the snow lies, and where the sun and
+  moon really are. The time and temperature sit in the corner.
 - **Want to know if it will rain at 4 PM?** Turn the wheel: the scene shows the
   forecast weather for each hour ahead.
 

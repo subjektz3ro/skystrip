@@ -13,19 +13,24 @@ freezes, and a hard week of frost ices the lake.
 **Right now**, whatever the sky is doing outside, it does in the scene: rain,
 haze and fog, wind from a breeze to a gale, a thunderstorm with lightning.
 
+**The picture is the data.** Every part of the scene is a reading you can see:
+how cloudy it is, how hard it rains or snows, the wind's strength and direction
+in the trees and the smoke, how far you can see through haze or fog, how deep
+the snow lies, and where the sun and moon really are, with the moon in its real
+phase. The time and temperature sit in the corner; the rest you read the way you
+would read a window.
+
 **Want to know if it will rain at 4 PM?** Turn the wheel: the scene shows the
 forecast weather for each hour ahead.
 
 Each scene is assembled live from more than 23,000 pre-rendered animation
-layers, chosen for the weather, the light, the season and the time of day.
+layers.
 
 ## Features
 
 - **Five scenes**: House, Forest, Skyline, Grove and Lakefront. Press Start to
   switch.
-- **Live weather**, refreshed every 15 minutes, with the time and temperature on
-  the scene.
-- **24-hour forecast** on the wheel, hour by hour.
+- **Live weather**, refreshed every 15 minutes.
 - **Written report**: double-press Start for current conditions and the rest of
   today.
 - **Severe weather warnings** for your saved place in the United States and its
@@ -61,7 +66,6 @@ Needs Wi-Fi. No account or API key.
 - Starting takes about half a minute while the bar loads the app.
 - If a weather update fails, the scene keeps its last reading for up to two
   hours, and Start retries.
-- Every screen works from the front display alone; the rear adds detail.
 
 ## Data
 
